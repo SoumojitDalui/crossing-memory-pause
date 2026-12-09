@@ -91,24 +91,38 @@ BOX = style("Arial", 8.8, 12.6, 0)
 REF = style("Arial", 9, 12.6, 4)
 
 
+MUTE = False          # True while the long working-out runs: it computes every figure but prints nothing
+KEPT = {}             # tables of the long working-out by their number there, e.g. "Table 9", for the short body to print
+
+
 def p(text, st=BODY):
-    story.append(Paragraph(text, st))
+    if not MUTE:
+        story.append(Paragraph(text, st))
 
 
 def h1(text):
-    story.append(Paragraph(text, H1))
+    if not MUTE:
+        story.append(Paragraph(text, H1))
 
 
 def h2(text, *following):
+    if MUTE:
+        return
     story.append(KeepTogether([Paragraph(text, H2)] + [Paragraph(t, BODY) for t in following]))
 
 
 def figure(file, height, caption, *before):
+    if MUTE:
+        return
     story.append(KeepTogether(list(before) + [Image(str(HERE / "figures" / file), width=WIDTH, height=height),
                                               Spacer(1, 4), Paragraph(caption, CAP)]))
 
 
 def table(rows, widths, caption=None):
+    if MUTE:
+        if caption:
+            KEPT[" ".join(caption.split()[:2]).rstrip(".")] = (rows, widths)
+        return
     data = [[Paragraph(str(c), HEAD) for c in rows[0]]] + [[Paragraph(str(c), CELL) for c in r] for r in rows[1:]]
     t = Table(data, colWidths=widths, hAlign="LEFT", repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), INK), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -119,6 +133,8 @@ def table(rows, widths, caption=None):
 
 
 def box(text):
+    if MUTE:
+        return
     t = Table([[Paragraph(text, BOX)]], colWidths=[WIDTH], hAlign="LEFT")
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PALE), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
@@ -207,35 +223,20 @@ p("The crossing-memory pause: a run timer that remembers the crossing", style("G
 p(f"Which way of pausing loses the least time at a red light? A comparison on public GPS recordings of {scan['runners']} runners",
   style("GeorgiaI", 13, 18, 12, TEAL))
 story.append(Paragraph("Abstract", H2))
-p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average pace. This "
-  "project asks which way of pausing the timer loses the least time at such a stop, and compares four: leaving the "
-  "timer running, pausing by hand, a plain automatic pause from GPS, and a timer that remembers the crossing, counts "
-  "the wait from the runner’s arrival and takes it back out, here called the crossing-memory pause. The test replays the public Endomondo collection: "
-  f"{scan['runs']:,} runs by {scan['runners']} runners, with {RULES['Rule armed by memory']['stops']} stops at "
-  f"{scan['signalized']} signalized crossings. At a typical stop of {none['median_stop_s']:.0f} s, the timer left "
-  f"running loses all {none['median_stop_s']:.0f} s, the plain GPS pause loses {med(one):.0f} s, and pausing by hand, "
-  f"estimated with a keystroke-level model and Fitts’ law, loses {hand_stop:.0f} s, so the automatic pause is worse than "
-  f"the hand. The crossing-memory pause, with a memory of crossings pooled from all runners’ earlier visits, loses {med(mine):.0f} s. A GPS pause "
-  f"back-dated on every low reading, without memory, loses {med(one_bd):.0f} s, so much of that gain is the effect of "
-  f"back-dating; the memory adds fewer wrong pauses, {pct(mine['passes_paused'] / mine['passes'], 1)} of run-throughs against "
-  f"{pct(one_bd['passes_paused'] / one_bd['passes'], 1)}, with the real running wrongly removed falling from "
-  f"{one_bd['running_removed_s_per_100_passes']} to {mine['running_removed_s_per_100_passes']} s per 100 run-throughs. Averaged over "
-  f"all stops the same four figures are {avg(none)}, {avg(one)}, {hand_stop} and {avg(mine)} s, so on average the timer "
-  f"{ON_AVERAGE}{WHY_MORE}. {len(PLAIN)} language models asked "
-  f"to make the same decision lost {min(v['median_s'] for v in PLAIN):g} to {max(v['median_s'] for v in PLAIN):g} s at a "
-  "typical stop, and none beat pausing by hand. With only one runner’s own memory, as the app has it, the first stop at a "
-  f"crossing is not helped: on a second benchmark with crossings taken from the map it left {_MBO['standing_counted_as_running_s_per_stop']} s on average and, "
-  "with every timing error added up, came out level with a back-dated GPS pause and behind a timer that uses the map alone; at "
-  f"crossings it had already saved it left {_MBL['median_counted_s_per_stop']:g} s at a typical stop and {_MBL['standing_counted_as_running_s_per_stop']} s on average, "
-  "ahead of the GPS pause. Two parts of the rule were added after examining the stops an earlier version missed in this same data, so "
-  "these figures are not yet an independent test. The rule is also built as a working run timer, a web app for the "
-  f"phone, which makes the same pauses as the test on {pct(APP_SAME, 1)} of the recorded visits to saved crossings. Remembering works "
-  f"because stops repeat: where a runner’s own history said stops were rare, {rare(OWN)} of visits were stops, and "
-  f"where it said they were common, {often(OWN)} were. Supporting tests show that arming the timer by memory catches "
-  f"more stops than arming at random ({pct(caught('Rule armed by memory'))} against "
-  f"{pct(caught('Rule armed at random'))}) and that a language model given the same memory does not decide better "
-  "than a simple rule. The data has GPS only, one point about every six seconds, so no timing here is finer than "
-  "that.")
+p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the pace. This project "
+  "proposes a timer that remembers the crossings where the runner has stopped, counts the wait from the moment the "
+  "runner arrives there, and takes it back out: the crossing-memory pause. It is built as a web app for the phone and "
+  f"tested on public recordings of {scan['runs']:,} runs by {scan['runners']} runners. At a typical red-light stop of "
+  f"{none['median_stop_s']:.0f} s, a timer left running keeps all {none['median_stop_s']:.0f} s, a GPS pause {med(one):.0f} s, "
+  f"pausing by hand an estimated {hand_stop:.0f} s (keystroke-level model and Fitts’ law), and five language models "
+  f"{min(v['median_s'] for v in PLAIN):g} to {max(v['median_s'] for v in PLAIN):g} s. With crossings shared between runners "
+  f"the crossing-memory pause keeps {med(mine):.0f} s at a typical stop and {avg(mine)} s on average, and wrongly pauses "
+  f"{pct(mine['passes_paused'] / mine['passes'], 1)} of run-throughs, against {pct(one_bd['passes_paused'] / one_bd['passes'], 1)} "
+  "for a GPS pause that takes the wait back. With only one runner’s own memory, as the app has it, the first stop at a "
+  "crossing is not helped, and over all visits the timer is no better than that GPS pause; at crossings it has already "
+  "saved it is ahead. Two parts of the rule were chosen after looking at missed stops in the same data, so the results "
+  "still need an independent test with runners.")
+MUTE = True           # from here to the short report below, nothing is printed
 
 # ---------------------------------------------------------------- introduction
 h1("Introduction and motivation")
@@ -480,7 +481,6 @@ p(f"A stop needs two such actions, one to pause and one to resume: {HAND['handli
   "paper’s text and table attach its two Initial Act medians, 5.32 s and 3.89 s, to opposite cases; the text is "
   "followed here.")
 
-story.append(CondPageBreak(260))
 h1("Validation")
 
 
@@ -909,6 +909,185 @@ p(f"At a crossing it has saved, the crossing-memory pause loses the least at a t
   "been taken on a run. Finer timing needs a faster motion signal than GPS, which is the next thing to test.")
 
 # ---------------------------------------------------------------- back matter
+# ================================================================ the short report
+# Everything above this line still runs, so every figure and every check is worked out as before, but it prints nothing.
+# What is printed is the body below.
+MUTE = False
+_missed = lambda e: pct((e["stops"] - e["stops_caught"]) / e["stops"], 1)
+_paused = lambda e: pct(e["passes_paused"] / e["passes"], 1)
+_llm_missed = [(v["stops"] - v["stops_caught"]) / v["stops"] for v in PLAIN]
+_llm_wrong = [v["passes_paused"] / v["passes"] for v in PLAIN]
+_llm_med = f"{min(v['median_s'] for v in PLAIN):g} to {max(v['median_s'] for v in PLAIN):g} s"
+_map_m = MS["constants"]["map_m"]
+
+h1("Introduction")
+p("A wait at a red light should not count as running, but a run timer counts it. Runners deal "
+  "with this in three ways today: they leave the timer running, pause it by hand, or let the app pause when GPS shows "
+  "no movement [5]. Pausing by hand means handling the phone at every light, and a GPS pause only reacts after the "
+  "runner has already stood still for a while. This project asks which way of pausing leaves the least waiting on the "
+  "clock, and proposes a fourth: a timer that remembers the crossings where the runner has stopped, counts the wait from "
+  "the moment the runner arrives there, and takes it back out. It is called the crossing-memory pause here.")
+p(f"The report gives the rule, a working web app that runs it on a phone’s GPS, and a test on {scan['runs']:,} public runs "
+  f"by {scan['runners']} runners against the three existing ways and five language models, with pausing by hand estimated "
+  "from the keystroke-level model and Fitts’ law.")
+
+h1("Related work")
+p("Running apps pause from GPS speed [5], and Strava also works out a moving time after the run [14]. Learning places "
+  "from GPS traces goes back to comMotion and to Ashbrook and Starner [13, 19]. Recent work recognises traffic lights "
+  "from many drivers’ tracks [15, 16], and Liao, Fox and Kautz tie activity recognition to places [17]. Language models "
+  "have been tried as activity recognisers from sensor readings [6]. Each part of the crossing-memory pause exists in "
+  "this work; to my knowledge no run timer combines a memory of crossings with counting the wait from arrival.")
+
+h1("The crossing-memory pause")
+h2("The rule",
+   "The timer pauses only at a crossing with traffic lights. A crossing is saved the first time the runner stops where "
+   f"OpenStreetMap [7] shows a signal within {_map_m} m; what is saved is that spot together with every signal of the "
+   f"junction. At a saved crossing the timer starts counting the wait at the first GPS point within {K['zone_m']} m, "
+   "whatever the speed. If a reading is then slow, under 1 m/s, which is slower than a walk [11, 12], the count is kept "
+   "and the whole time since arrival comes off. If the runner moves on first, the count is dropped. The timer resumes "
+   f"when the runner is more than {K['hold_m']} m from where the count started. At a crossing that is not saved yet, the "
+   "second slow reading in a row makes the timer ask the map; if there are signals, it pauses, counted back to the first "
+   "slow reading, and saves the crossing. Anywhere else the timer keeps running. Figure 1 shows the whole rule.")
+figure("fig-model.png", WIDTH * 754 / 1260,
+       "Figure 1. How the crossing-memory pause works: what comes in, what it keeps, and what the timer does.")
+h2("The app",
+   "The rule runs as a web app (Figure 2). The Run view shows the map, the clock and one button. Demo replays three "
+   "ready-made runs and a run the user draws. Why shows what the timer sees at each reading, what it has done, and the "
+   "saved crossings. There is no pausing by hand: the timer alone decides, and the runner can overrule a pause it made "
+   "or a stop it let count, in the way of a mixed-initiative interface [18]. Finished runs are kept on the phone, and a "
+   "link for studies shows only the Run view. A saved crossing stops being used when the timer rarely pauses there; "
+   "that part runs in the app only and was not evaluated.")
+figure("fig-app.png", WIDTH * 0.8 * APP_FIG,
+       "Figure 2. The app on a laptop: the second replay, paused at the crossing saved during the first.")
+
+h1("Evaluation method")
+p("The test replays the public Endomondo collection [1], which has GPS only, about one point every six seconds. A stop "
+  "is a stay within 12 m for 12 to 300 s by a runner who was running before and after. A crossing is a place where at "
+  f"least three runs stopped and where OpenStreetMap shows a signal within {_map_m} m: {scan['signalized']} crossings, with "
+  f"{SM['stops']} stops and {SM['passes']:,} run-throughs tested. A typical stop lasts {none['median_stop_s']:.0f} s. Every "
+  "way of pausing is replayed on the same visits, and three things are measured: the seconds of the wait still counted "
+  "(at a typical stop, which is the median, and on average), the stops never paused, and the run-throughs paused by "
+  "mistake. In this main comparison the timer’s memory is pooled: it holds the crossings where any runner stopped on an "
+  "earlier day.")
+p("Pausing by hand is estimated, not measured, with the keystroke-level model [9, 10] and Fitts’ law [2–4] (Table 1). One "
+  f"pause takes {HAND['one_pause_by_hand_s']} s, so that much of each wait is counted before the pause lands. Mistakes made "
+  "when pausing by hand were not measured. Five language models (Gemma 3 27B [8], Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and "
+  "Mistral Small 24B) were given the last three GPS speeds at each reading and asked to answer RUN or PAUSE, without "
+  "memory.")
+table(*KEPT["Table 1"], "Table 1. Keystroke-level estimate of one pause by hand.")
+
+h1("Results")
+h2("The main comparison",
+   f"Table 2 and Figure 3 put the ways of pausing side by side. A plain GPS pause leaves {med(one):.0f} s of a typical stop "
+   "on the clock, more than pausing by hand, because it needs about two readings to notice a stop. The language models "
+   f"leave {_llm_med}. The crossing-memory pause leaves {med(mine):.0f} s at a typical stop and {avg(mine)} s on average; "
+   f"the average is above zero because it never pauses at {SM['stops'] - SM['stops_caught']} of the {SM['stops']} stops.")
+table([["Way of pausing", "Left at a typical stop", "Left on average", "Stops never paused", "Run-throughs paused by mistake"],
+       ["Timer left running", f"{med(none):.0f} s", f"{avg(none)} s", "100%", "0%"],
+       ["Language models (five)", _llm_med, f"{min(v['mean_s'] for v in PLAIN)} to {max(v['mean_s'] for v in PLAIN)} s",
+        f"{pct(min(_llm_missed), 1)} to {pct(max(_llm_missed), 1)}", f"{pct(min(_llm_wrong), 1)} to {pct(max(_llm_wrong), 1)}"],
+       ["Plain GPS pause", f"{med(one):.0f} s", f"{avg(one)} s", _missed(SG), _paused(SG)],
+       ["Pausing by hand (estimate)", f"{hand_stop:.0f} s", f"{hand_stop} s", "not measured", "not measured"],
+       ["Back-dated GPS pause (takes the wait back)", f"{med(one_bd):.0f} s", f"{avg(one_bd)} s", _missed(SQ), _paused(SQ)],
+       ["Crossing-memory pause, pooled memory", f"{med(mine):.0f} s", f"{avg(mine)} s", _missed(SM), _paused(SM)]],
+      [176, 84, 78, 78, 92],
+      f"Table 2. Every way of pausing on the same {SM['stops']} stops and {SM['passes']:,} run-throughs.")
+figure("fig7-main.png", WIDTH * 3.5 / 7.0,
+       "Figure 3. Left: seconds of the wait still counted at a stop, each language model shown on its own. Right: stops "
+       "missed and run-throughs paused by mistake.")
+p(f"A back-dated GPS pause, which takes the wait back after one slow reading and has no memory, leaves {med(one_bd):.0f} s at a "
+  f"typical stop and {avg(one_bd)} s on average, so much of the gain over a plain pause comes from taking the wait back. What the "
+  f"memory adds is counting from arrival, which brings the average down to {avg(mine)} s, and fewer wrong pauses: "
+  f"{_paused(SM)} of run-throughs against {_paused(SQ)}. The same timer with the map alone and no memory does about as "
+  f"well in this data ({avg(MAP_ONLY)} s on average), because every crossing here is one where runs stopped. Paired "
+  "t-tests with the runner as the subject are in Table 3.")
+_t = lambda k, label: [label] + test_row(TESTS[k])[1:]
+table([["Comparison", "First", "Second", "Runners", "t", "p"],
+       _t(4, "Seconds left per stop: plain GPS pause vs crossing-memory pause"),
+       _t(5, "Wrong pauses: pausing on every slow reading vs crossing-memory pause"),
+       _t(0, "Stops caught: timer set by memory vs set at random")],
+      [224, 50, 50, 52, 78, 54],
+      "Table 3. Paired t-tests across runners. Each runner gives one mean per method and counts equally, so the means "
+      "differ from the per-visit figures in Table 2.")
+
+h2("One runner’s own memory",
+   "The app on one phone has only its own runner’s memory, which starts empty. Replaying every visit in order with "
+   f"first visits included, only {OWNM['stops_at_a_crossing_already_saved']} of {OWNM['stops']} stops were at a crossing "
+   f"that runner had already saved. Over all {OWNM['stops']} stops the timer left {OWNM['median_counted_s_per_stop']:g} s at a typical stop and "
+   f"{OWNM['standing_counted_as_running_s_per_stop']} s on average, against {POOLW['median_counted_s_per_stop']:g} s and "
+   f"{POOLW['standing_counted_as_running_s_per_stop']} s with pooled memory on the same visits. So the main result depends "
+   "on crossings being shared between runners, which the app does not do.")
+
+h2("Crossings taken from the map",
+   "Every crossing above is one where runs stopped. For a second benchmark the crossings were taken from the map "
+   f"instead: every signal in the {MS['squares_asked']} busiest areas of the data, {MC['crossings']:,} crossings visited, at "
+   f"{pct(MC['crossings_where_nobody_stops'] / MC['crossings'])} of which no run ever stopped. That gives {_mp['stops']:,} "
+   f"stops and {_mp['passes']:,} run-throughs, first visits included (Table 4). The last column adds up every second of "
+   "timing error: the wait left on at stops plus the running wrongly taken off.")
+_MAPNAME = {"Crossing timer, no memory": "Crossing-memory pause, memory kept empty",
+            "Crossing-memory pause, own memory": "Crossing-memory pause, own memory (the app’s rule)",
+            "Crossing timer, map alone": "Crossing-memory pause, map alone"}
+assert all(k in MR for k in _MAPNAME)
+table([["Way of pausing", "Typical stop", "Average", "Stops never paused", "Wrong pauses", "All timing error"]]
+      + [[_MAPNAME.get(name, name), f"{r['median_counted_s_per_stop']:g} s",
+          f"{r['standing_counted_as_running_s_per_stop']} s", pct(r['stops_never_paused'] / r['stops']),
+          pct(r['passes_paused'] / r['passes'], 1), _all(r)] for name, r in MR.items()],
+      [186, 62, 56, 74, 62, 68],
+      "Table 4. Every way of pausing on visits to crossings taken from the map.")
+p("With pooled memory the timer has the least error of all. With one runner’s own memory it comes out level with the "
+  "back-dated GPS pause and behind the map alone, because it never pauses at "
+  f"{pct(_mo['stops_never_paused'] / _mo['stops'])} of stops: a runner has to stop at a crossing once before it is saved. Later "
+  "visits are where memory pays. At crossings the runner’s own timer had already saved, it leaves "
+  f"{_lo['median_counted_s_per_stop']:g} s at a typical stop and {_lo['standing_counted_as_running_s_per_stop']} s on "
+  f"average, against {_lg['median_counted_s_per_stop']:g} s and {_lg['standing_counted_as_running_s_per_stop']} s for the "
+  f"back-dated GPS pause, with fewer wrong pauses ({pct(_lo['passes_paused'] / _lo['passes'], 1)} against "
+  f"{pct(_lg['passes_paused'] / _lg['passes'], 1)}). Two cautions: the total counts a second of waiting left on the same "
+  "as a second of running taken off, and the benchmark only covers mapped signals, so a GPS pause is not scored for "
+  "pausing anywhere else a runner slows.")
+
+_why = list(RC["why"].items())
+assert len(_why) == 3 and _why[0][0].startswith("at another corner") and "drifted" in _why[1][0] and _why[2][0].startswith("no reading")
+_rows, _widths = KEPT["Table 9"]
+h2("Two changes from the stops the first version missed",
+   f"The first version of the rule never paused at {RC['never_paused_by_the_first_version']} of the "
+   f"{RC['stops_at_a_crossing_already_saved']:,} stops at crossings a runner had already saved. At {_why[0][1]} of them the "
+   f"runner waited at another corner of the junction, over {K['zone_m']} m from the saved spot. At {_why[1][1]} the slow reading "
+   f"came after the runner had drifted more than {K['hold_m']} m from the point of arrival. At {_why[2][1]} no reading was under "
+   "1 m/s, which GPS alone cannot fix. The first two causes gave two rules now in the timer: a saved crossing covers the "
+   "whole junction, and a slow reading there always pauses, counted from the reading before it if the runner has drifted "
+   "(Table 5).")
+table([_rows[0]] + [[r[0][:1].upper() + r[0][1:]] + list(r[1:]) for r in _rows[1:]], _widths,
+      "Table 5. The own-memory timer on the map benchmark with neither, one and both of the two changes.")
+p("All results in this report are for the rule with both changes. They were chosen by looking at this same data, so the "
+  "gain is partly fitted to it and needs an independent test.")
+
+h2("Does the app run the tested rule?",
+   "The app’s rule was written separately from the test, so both were run on the same visits. They make identical "
+   f"pauses on {pct(APP_SAME, 1)} of the visits to saved crossings in the main comparison and on "
+   + (f"all {_MEC['visits']:,}" if _MEC["identical"] == _MEC["visits"] else f"{_MEC['identical']:,} of the {_MEC['visits']:,}")
+   + " visits of the map benchmark. The app itself was "
+   "run on its replays, with simulated GPS in a desktop browser, and in Safari on a simulated iPhone. It has not yet "
+   "been taken on a run.")
+
+h1("Limits and next steps")
+p("The evaluation replays recorded runs; nobody used the timer live. Two parts of the rule were fitted to the same data. "
+  "The best result needs crossings shared between runners, and the app keeps one runner’s crossings only. GPS gives one "
+  "reading about every six seconds, so no timing is finer than that. Pausing by hand is an estimate for a phone taken "
+  "out of a pocket. The runs are mostly from Denmark, 2010 to 2015, and the language models were tried with one prompt. "
+  "The tests give the timer the map’s answer at once, where the app has to reach a map service. As a web page the app "
+  "only gets positions while the screen is on.")
+p("The next step is a study with runners: a within-subjects comparison on a route with a mapped traffic light, the app "
+  "against the automatic pause of two running apps and against pausing by hand, with the real wait timed by stopwatch. "
+  "After that, the phone’s motion sensor could show the moment a runner stops more precisely than GPS.")
+
+h1("Conclusion")
+p("At a crossing it has saved, the crossing-memory pause leaves the least waiting on the clock at a typical red light: "
+  f"{med(mine):.0f} s, against {hand_stop:.0f} s estimated for pausing by hand and {med(one):.0f} s for a GPS pause, with "
+  "fewer wrong pauses than a back-dated GPS pause. That holds with crossings shared between runners, and "
+  "on later visits with one runner’s own memory. Over all visits with only one runner’s memory, as the app works today, "
+  "it is no better than the back-dated GPS pause, because the first stop at a crossing is not helped. The rule runs as a web app "
+  "and makes the same pauses as the test. Whether it holds up with runners on the road is the next thing to find out.")
+
 story.append(CondPageBreak(190))
 h1("Acknowledgements, AI usage and references")
 p("<b>Acknowledgements.</b> Course context: X. Bi, CSE 518. The app is in timer/ and the code of the bench, the "
@@ -955,25 +1134,24 @@ for ref in [
     + link("https://doi.org/10.1093/ageing/26.1.15", "doi:10.1093/ageing/26.1.15") + ".",
     "[12] A. Hreljac. Preferred and energetically optimal gait transition speeds in human locomotion. Medicine and "
     "Science in Sports and Exercise 25(10), 1993, pp. 1158–1162.",
-    "[13] D. M. Green and J. A. Swets. Signal Detection Theory and Psychophysics. Wiley, 1966.",
-    "[14] N. Marmasse. comMotion: a context-aware communication system. Master’s thesis, Program in Media Arts and "
+    "[13] N. Marmasse. comMotion: a context-aware communication system. Master’s thesis, Program in Media Arts and "
     "Sciences, Massachusetts Institute of Technology, 1999. Section on location learning. "
     + link("https://www.media.mit.edu/speech/papers/1999/marmasse_thesis99_commotion.pdf", "media.mit.edu") + ".",
-    "[15] Strava Support. Moving Time, Speed, and Pace Calculations. "
+    "[14] Strava Support. Moving Time, Speed, and Pace Calculations. "
     + link("https://support.strava.com/en-us/articles/15401804-moving-time-speed-and-pace-calculations", "support.strava.com")
     + ". Read November 2026.",
-    "[16] S. Zourlidou, M. Sester and S. Hu. Recognition of Intersection Traffic Regulations from Crowdsourced Data. "
+    "[15] S. Zourlidou, M. Sester and S. Hu. Recognition of Intersection Traffic Regulations from Crowdsourced Data. "
     "ISPRS International Journal of Geo-Information 12(1), 2023, article 4. "
     + link("https://doi.org/10.3390/ijgi12010004", "doi:10.3390/ijgi12010004") + ".",
-    "[17] D. M. Vlachogiannis, S. Moura and J. Macfarlane. Intersense: An XGBoost model for traffic regulator "
+    "[16] D. M. Vlachogiannis, S. Moura and J. Macfarlane. Intersense: An XGBoost model for traffic regulator "
     "identification at intersections through crowdsourced GPS data. Transportation Research Part C: Emerging "
     "Technologies, 2023, article 104112. "
     + link("https://doi.org/10.1016/j.trc.2023.104112", "doi:10.1016/j.trc.2023.104112") + ".",
-    "[18] L. Liao, D. Fox and H. Kautz. Location-Based Activity Recognition. Advances in Neural Information "
+    "[17] L. Liao, D. Fox and H. Kautz. Location-Based Activity Recognition. Advances in Neural Information "
     "Processing Systems 18 (NIPS 2005).",
-    "[19] E. Horvitz. Principles of Mixed-Initiative User Interfaces. CHI ’99, pp. 159–166. "
+    "[18] E. Horvitz. Principles of Mixed-Initiative User Interfaces. CHI ’99, pp. 159–166. "
     + link("https://www.erichorvitz.com/chi99horvitz.pdf", "erichorvitz.com") + ".",
-    "[20] D. Ashbrook and T. Starner. Using GPS to learn significant locations and predict movement across multiple "
+    "[19] D. Ashbrook and T. Starner. Using GPS to learn significant locations and predict movement across multiple "
     "users. Personal and Ubiquitous Computing 7(5), 2003, pp. 275–286.",
 ]:
     p(ref, REF)
