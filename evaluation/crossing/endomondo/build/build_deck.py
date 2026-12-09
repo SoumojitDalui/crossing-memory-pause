@@ -334,7 +334,7 @@ questions = [
     ("Is there an app, or only a test?",
      "There is an app. It is a web app in the timer folder of the repository: it runs the rule on the phone’s GPS, shows "
      "the run on a street map, asks OpenStreetMap when I stop at a new place, pauses only if that place is a crossing, "
-     "and keeps the saved crossings on the phone. I can pause by hand and overrule it either way with one tap. Three replays are built in, "
+     "and keeps the saved crossings on the phone. There is no pausing by hand; I can overrule the timer either way with one tap. Three replays are built in, "
      "so it can be shown indoors. On the recorded visits to saved crossings the app’s rule makes the same pauses as my "
      f"test on {_app['saved']['identical'] / _app['saved']['visits']:.1%} of them. It has been run on replays and with simulated positions, not yet on an outdoor run."),
     ("Your test pools every runner’s memory. What if the timer only has my own?",

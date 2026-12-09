@@ -20,7 +20,7 @@
      at a crossing that was not saved yet: at the first reading that is not slow
 
    The runner has the last word:
-     hold / release        pause and resume by hand
+     hold / release        pause and resume by hand (the app does not offer this: there the timer alone decides)
      notCrossing           "that was not a crossing": the time the timer took off comes back
      wasCrossing           "that was a crossing": the wait the timer left on is taken off
    After either overrule, and after I resume by hand, the timer leaves that place alone (no pause of its own there)

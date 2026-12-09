@@ -19,7 +19,7 @@
   let pastRuns = (() => { try { return JSON.parse(localStorage.getItem(RUNS_KEY) || "[]"); } catch (e) { return []; } })();
   function keepRun(v) {                                       // a finished GPS run is kept on this phone, so the next start cannot lose it
     pastRuns.unshift({ at: Date.now(), elapsed: Math.round(v.elapsed), time: Math.round(v.moving), off: Math.round(v.paused),
-      byHand: Math.round(Math.min(v.byHand, v.paused)), km: +(v.distance / 1000).toFixed(2), crossings: run.book.waits(), log: run.notes.slice() });
+      km: +(v.distance / 1000).toFixed(2), crossings: run.book.waits(), log: run.notes.slice() });
     pastRuns = pastRuns.slice(0, 30);
     try { localStorage.setItem(RUNS_KEY, JSON.stringify(pastRuns)); } catch (e) { /* private window: kept for this page only */ }
   }
@@ -322,7 +322,7 @@
     }
     if (e.type === "drop") run.drop = run.said ? e : null;    // said after this reading, unless the count starts again closer in
     if (e.type === "resume") {
-      note(e.t, (e.mode === "saved" ? `Moved more than ${K.HOLD_M} m away.` : e.mode === "manual" ? "Resumed by hand." : "The reading is no longer slow.") + ` Running again. ${Math.round(e.wait)} s of waiting is off the time.`);
+      note(e.t, (e.mode === "saved" ? `Moved more than ${K.HOLD_M} m away.` : "The reading is no longer slow.") + ` Running again. ${Math.round(e.wait)} s of waiting is off the time.`);
       mapTag(run.waitedAt, `&minus;${Math.round(e.wait)} s`, "took");
       if (run.source === "gps" && navigator.vibrate) navigator.vibrate(120);
     }
@@ -361,7 +361,6 @@
     }
     if (e.type !== "pause") return;
     run.waitedAt = e.p;
-    if (e.mode === "manual") { if (run.source === "gps" && navigator.vibrate) navigator.vibrate([70, 60, 70]); return note(e.t, "Paused by hand."); }
     takenBack(e.takenBack);
     if (e.undo) { byHand(e); return note(e.t, `Undone by me: this is a crossing after all. Paused again, with the ${Math.round(e.takenBack)} s since it began taken off.`); }
     if (e.mode === "saved") {
@@ -469,7 +468,7 @@
     const live = liveNow(), gps = liveGps(), now = run ? run.clock() : 0, started = !!(run && run.timer.started());
     const v = started ? (run.done ? run.finalView : run.timer.view(now)) : null;
     const state = !run ? "ready" : run.done ? "ended" : !started ? (run.source === "gps" ? "locating" : "running") : v.state;
-    const body = document.body, off = v ? Math.round(v.paused) : 0, manual = !!(v && v.mode === "manual");
+    const body = document.body, off = v ? Math.round(v.paused) : 0;
     const unreached = !!(v && v.refused && v.stopId === run.unreached);
     body.dataset.state = state;
     if (live) body.dataset.live = run.source; else delete body.dataset.live;
@@ -488,7 +487,6 @@
     else if (state === "paused" && v.overdue) line = "No good GPS reading. The timer counts on until one shows I am still here.";
     else if (gps && run.accuracy !== null && run.accuracy > GOOD_M) line = `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`;
     else if (gps && run.lost) line = "GPS signal lost. Waiting for it to come back.";
-    else if (manual) line = "Paused by hand. Press Resume to go on.";
     else if (state === "paused") line = `Waiting at a ${v.mode === "saved" ? "saved crossing" : "crossing"}. The wait is coming off the time.`;
     else line = !v ? "" : v.anchor ? "Saved crossing here. If I stop, the wait since I arrived comes off."
       : v.asking ? "Stopped at a new place. Asking the map if it is a crossing."
@@ -521,11 +519,8 @@
     put("#off", String(off));
     const result = $("#result");
     result.hidden = state !== "ended";
-    const hand = v ? Math.min(v.byHand, v.paused) : 0, waited = v ? v.paused - hand : 0;
     if (state === "ended") html("#result", v.paused >= 1
-      ? `<span><b>${clockText(v.elapsed)}</b> start to end</span>`
-        + (waited >= 1 ? `<span><b>${waitText(waited)}</b> waited at ${run.book.waits()} ${run.book.waits() === 1 ? "crossing" : "crossings"}</span>` : "")
-        + (hand >= 1 ? `<span><b>${waitText(hand)}</b> paused by hand</span>` : "")
+      ? `<span><b>${clockText(v.elapsed)}</b> start to end</span><span><b>${waitText(v.paused)}</b> waited at ${run.book.waits()} ${run.book.waits() === 1 ? "crossing" : "crossings"}</span>`
       : `<span><b>${clockText(v.elapsed)}</b> start to end</span><span><b>0 s</b> taken off</span>`);
 
     // one button: start, or end what is running
@@ -538,12 +533,11 @@
     const freeze = $("#freeze");
     freeze.disabled = !(live && run.replay);
     put("#freeze", frozen ? "Continue replay" : "Freeze replay");
-    // the runner's own word: pause by hand, and overrule the timer while it applies or just after
-    const pauseBtn = $("#pause"), over = $("#overrule");
-    pauseBtn.hidden = !(live && started) || (state === "paused" && !manual);
-    put("#pause", manual ? "Resume" : "Pause");
+    // the timer alone decides when to pause; the runner can overrule it while a pause applies or just after.
+    // The study link shows no such button, so that a participant's result is the timer's own.
+    const over = $("#overrule");
     let say = null;
-    if (live && v && !manual) {
+    if (live && v && !STUDY) {
       if (state === "paused") say = ["counts", v.byMe ? "Undo · not a crossing: keep counting" : "Not a crossing: keep counting"];
       else if (v.rejected) say = ["off", "Undo · this is a crossing: take the wait off"];
       else if (v.standing) say = ["off", "This is a crossing: take the wait off"];
@@ -576,7 +570,7 @@
       row("#e-saved", !v.near ? "no: nothing saved yet" : v.near.d <= K.ZONE_M ? `yes, ${Math.round(v.near.d)} m away` : `no: the nearest is ${Math.round(v.near.d)} m away`, v.near && v.near.d <= K.ZONE_M ? "yes" : "");
       row("#e-slow", v.v === null ? "waiting for a second reading" : `${v.v.toFixed(1)} m/s: ${v.slow ? "slow" : "not slow"}`, v.slow ? "yes" : "");
       row("#e-away", v.anchor ? `${Math.round(v.anchor.away)} m from where I arrived` + (v.anchor.away > K.HOLD_M ? ": yes" : ": not yet") : "– (not at a saved crossing)");
-      const decide = manual ? "stay paused until I press Resume" : v.state === "paused" ? (v.mode === "saved" ? "stay paused until I have moved away" : "stay paused until a reading is not slow")
+      const decide = v.state === "paused" ? (v.mode === "saved" ? "stay paused until I have moved away" : "stay paused until a reading is not slow")
         : v.anchor ? "pause as soon as a reading is slow" : v.asking ? "pause if the map shows a crossing here"
         : unreached ? "keep running: the map could not be checked" : v.refused ? "keep running: this is not a crossing" : v.lowRun === 1 ? "one slow reading: if the next is slow too, ask the map" : "keep running";
       row("#e-decide", decide, v.state === "paused" ? "paused" : "");
@@ -591,7 +585,7 @@
     put("#runcount", pastRuns.length ? `${pastRuns.length} kept` : "");
     const day = at => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     const runsHtml = pastRuns.map(r => `<li><b>${day(r.at)} · run time ${clockText(r.time)}</b>`
-      + `<span>${clockText(r.elapsed)} start to end · ${r.off - r.byHand} s waited at ${r.crossings} ${r.crossings === 1 ? "crossing" : "crossings"} · ${r.byHand} s paused by hand · ${r.km.toFixed(2)} km</span></li>`).join("");
+      + `<span>${clockText(r.elapsed)} start to end · ${r.off - (r.byHand || 0)} s waited at ${r.crossings} ${r.crossings === 1 ? "crossing" : "crossings"} · ${r.km.toFixed(2)} km</span></li>`).join("");
     if (paint.runs !== runsHtml) { paint.runs = runsHtml; $("#runlist").innerHTML = runsHtml; }
     $("#memundo").hidden = !forgotten;
     if (!chart) drawTrack();
@@ -646,12 +640,6 @@
     if (document.body.dataset.view === "run") startGps(); else startReplay("first");
   });
   $("#freeze").addEventListener("click", () => { if (liveNow() && run.replay) { frozen = !frozen; paint(); } });
-  $("#pause").addEventListener("click", () => {               // pause and resume by hand
-    if (!liveNow() || !run.timer.started()) return;
-    const now = run.clock();
-    if (!run.timer.release(now)) run.timer.hold(now);
-    paint();
-  });
   $("#overrule").addEventListener("click", e => {             // the runner has the last word
     if (!liveNow() || !run.timer.started() || performance.now() - overruled.at < 1500) return;
     overruled.at = performance.now();

@@ -393,8 +393,8 @@ h2("The run timer app",
    "where the timer paused, the seconds it took off.")
 p("The screen has three views. <b>Run</b> is the map, the clock and one button; a run from GPS ends only on a long "
   "press. <b>Demo</b> holds the replays and a run of one’s own. <b>Why</b> shows what the timer sees, a log of its "
-  "decisions and the saved crossings. The runner has the last word: a Pause button pauses and resumes by hand, and "
-  "while the timer is paused, or has just let a stop count, one more button overrules it: “not a crossing” puts the "
+  "decisions and the saved crossings. There is no pausing by hand in the app: the timer alone decides. The runner can overrule it: "
+  "while the timer is paused, or has just let a stop count, one button does so: “not a crossing” puts the "
   "seconds back, and “this is a crossing” takes the wait off and saves the place. Memory keeps, for each crossing, "
   "the stops, the run-throughs and the day it was last seen, and one crossing can be forgotten on its own.")
 _FD = _MB["fading"]
