@@ -963,8 +963,8 @@ p("A wait at a red light should not count as running, but a run timer counts it.
   "today: they leave the timer running, pause it by hand, or let the app pause when GPS shows no movement [5]. Pausing "
   "by hand means taking the phone out at every light. A GPS pause only reacts after the runner has stood still for a "
   "while, and the seconds before that stay on the clock.")
-p("The idea of this project is that a runner’s lights are the same lights every week. A timer that remembers the "
-  "crossings where the runner has stopped does not have to wait for proof of a stop: it can start counting the moment "
+p("The idea of this project is that runners stop at the same lights, week after week. A timer that remembers the "
+  "crossings where previous runners have stopped does not have to wait for proof of a stop: it can start counting the moment "
   "the runner arrives, and take the whole wait back out if the runner does stop. It is called the crossing-memory pause "
   "here, and Figure 1 shows it at work.")
 p("The report makes four contributions: the rule, written out so that it can be rebuilt; a web app that runs it on a "
