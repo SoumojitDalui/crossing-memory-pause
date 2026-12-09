@@ -241,7 +241,7 @@ p(f"Which way of pausing loses the least time at a red light? A comparison on pu
   style("GeorgiaI", 13, 18, 12, TEAL))
 p("Soumojit Dalui  ·  Stony Brook University  ·  CSE 518 Human–Computer Interaction", style("Arial", 9.5, 13, 12))
 story.append(Paragraph("Abstract", H2))
-p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the pace. This project "
+p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average run time. This project "
   "proposes a timer that remembers the crossings where the runner has stopped, counts the wait from the moment the "
   "runner arrives there, and takes it back out. It runs as a web app on the phone and is tested on public recordings of "
   f"{scan['runs']:,} runs by {scan['runners']} runners. At a typical red-light stop of {none['median_stop_s']:.0f} s, a GPS "
