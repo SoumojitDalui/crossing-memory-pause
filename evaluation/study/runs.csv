@@ -1,0 +1,18 @@
+# PLACEHOLDER VALUES - not measured. Replace every row with the real runs, then delete this line.
+runner,order,condition,real_wait_s,taken_off_s
+P1,1,app,34,33
+P1,2,strava,28,17
+P1,3,hand,41,35
+P1,4,nike,30,16
+P2,1,strava,37,28
+P2,2,nike,25,13
+P2,3,app,29,27
+P2,4,hand,33,28
+P3,1,nike,39,26
+P3,2,hand,27,20
+P3,3,strava,31,19
+P3,4,app,36,35
+P4,1,hand,30,25
+P4,2,app,26,23
+P4,3,nike,35,20
+P4,4,strava,40,30

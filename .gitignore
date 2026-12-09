@@ -13,6 +13,7 @@ endomondoHR.json.gz
 /.impeccable/
 /thumb-reach-toolbar.png
 /evaluation/*
+!/evaluation/study/
 !/evaluation/crossing/
 /evaluation/crossing/*
 !/evaluation/crossing/endomondo/

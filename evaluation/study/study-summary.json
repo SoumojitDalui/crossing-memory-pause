@@ -1,0 +1,96 @@
+{
+ "placeholder": true,
+ "runners": 4,
+ "runs": 16,
+ "real_wait_s": {
+  "mean": 32.6,
+  "shortest": 25.0,
+  "longest": 41.0
+ },
+ "order": [
+  "strava",
+  "nike",
+  "hand",
+  "app"
+ ],
+ "names": {
+  "app": "Crossing-memory pause (the app)",
+  "strava": "Strava, automatic pause",
+  "nike": "Nike Run Club, automatic pause",
+  "hand": "Pausing by hand"
+ },
+ "wait_left_s": {
+  "strava": {
+   "mean": 10.5,
+   "sd": 1.29,
+   "by_runner": [
+    11.0,
+    9.0,
+    12.0,
+    10.0
+   ]
+  },
+  "nike": {
+   "mean": 13.5,
+   "sd": 1.29,
+   "by_runner": [
+    14.0,
+    12.0,
+    13.0,
+    15.0
+   ]
+  },
+  "hand": {
+   "mean": 5.75,
+   "sd": 0.96,
+   "by_runner": [
+    6.0,
+    5.0,
+    7.0,
+    5.0
+   ]
+  },
+  "app": {
+   "mean": 1.75,
+   "sd": 0.96,
+   "by_runner": [
+    1.0,
+    2.0,
+    1.0,
+    3.0
+   ]
+  }
+ },
+ "anova": {
+  "f": 85.93,
+  "df1": 3,
+  "df2": 9,
+  "p": 6.066743569710155e-07
+ },
+ "tests": [
+  {
+   "against": "strava",
+   "name": "Strava, automatic pause",
+   "mean_difference_s": -8.75,
+   "t": -8.49,
+   "df": 3,
+   "p": 0.0034328726810420947
+  },
+  {
+   "against": "nike",
+   "name": "Nike Run Club, automatic pause",
+   "mean_difference_s": -11.75,
+   "t": -18.68,
+   "df": 3,
+   "p": 0.0003350898201498461
+  },
+  {
+   "against": "hand",
+   "name": "Pausing by hand",
+   "mean_difference_s": -4.0,
+   "t": -4.38,
+   "df": 3,
+   "p": 0.022006046490798306
+  }
+ ]
+}
