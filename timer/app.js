@@ -7,12 +7,27 @@
   const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
   const OSM_API = "https://api.openstreetmap.org/api/0.6/map.json";   // OpenStreetMap's own server, asked when no Overpass server answers
   const KEY = { gps: "crossing-memory.gps.v1", demo: "crossing-memory.demo.v1" };
+  const RUNS_KEY = "crossing-memory.runs.v1";                 // the results of my finished GPS runs, newest first
+  const STUDY = new URLSearchParams(location.search).has("study");   // the link given to a participant: only the Run view
+  if (STUDY) document.body.dataset.study = "";
   const GOOD_M = 40;                                          // a GPS position is used when it is accurate to this or better
   const VIEWS = ["run", "demo", "why"];
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), wide = matchMedia("(min-width: 1000px)");
   const kept = {};                                            // the saved crossings of each kind, also held here in case the browser stores nothing
   let kind = "demo", memory = recall("demo"), run = null, speed = 6;
-  let problem = null;                                         // why a run could not start or had to end, shown until the next start
+  let problem = null;                                         // why a run could not start or had to end: { pill, text }, shown until the next start
+  let pastRuns = (() => { try { return JSON.parse(localStorage.getItem(RUNS_KEY) || "[]"); } catch (e) { return []; } })();
+  function keepRun(v) {                                       // a finished GPS run is kept on this phone, so the next start cannot lose it
+    pastRuns.unshift({ at: Date.now(), elapsed: Math.round(v.elapsed), time: Math.round(v.moving), off: Math.round(v.paused),
+      byHand: Math.round(Math.min(v.byHand, v.paused)), km: +(v.distance / 1000).toFixed(2), crossings: run.book.waits(), log: run.notes.slice() });
+    pastRuns = pastRuns.slice(0, 30);
+    try { localStorage.setItem(RUNS_KEY, JSON.stringify(pastRuns)); } catch (e) { /* private window: kept for this page only */ }
+  }
+  function useMemory(which) {                                 // whose saved crossings are on screen: my GPS runs', or the demo's
+    if (kind === which) return;
+    kind = which; memory = recall(kind);
+    mapSaved(); Plan.refresh();
+  }
   let frozen = false;                                         // a replay held still
   let forgotten = null;                                       // the crossings just forgotten, kept for Undo
   const asking = new Set();                                   // map questions of the run in progress, so they can be dropped when it ends
@@ -196,8 +211,12 @@
 
   // ---------------------------------------------------------------- the three views
   function setView(name, quiet) {
-    if (!VIEWS.includes(name)) name = "run";
+    if (!VIEWS.includes(name) || STUDY) name = "run";
     document.body.dataset.view = name;
+    if (!liveNow()) {                                         // before a run, the Run view shows this phone's own crossings and the Demo its own
+      if (name === "run") useMemory("gps"); else if (name === "demo") useMemory("demo");
+      if (name === "run" && !run && memory.length) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
+    }
     $$(".views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.go === name)));
     if (!quiet) { try { history.replaceState(null, "", "#" + name); } catch (e) { /* a page opened from a file */ } }
     $("main").scrollTop = 0;
@@ -217,7 +236,7 @@
     problem = null; frozen = false; forgotten = null; overruled.at = -1e9;
     kind = source; memory = recall(kind);
     run = { source, title, track: [], lastReading: null, fix: null, timer: null, clock: () => Date.now() / 1000, done: false, started: null,
-      back: null, accuracy: null, lost: false, unreached: null };
+      back: null, accuracy: null, lost: false, unreached: null, notes: [], endedAt: 0 };
     const here = run;
     run.book = Visits.createBook({ memory: () => memory, K, reach,
       use: c => { if (here.timer && !here.timer.crossings().some(x => x.id === c.id)) here.timer.addCrossing(timerCrossing(c)); },
@@ -252,7 +271,8 @@
       const v = run.timer.view(run.clock());
       note(run.clock(), `Run ended. Time ${clockText(v.moving)}, with ${Math.round(v.paused)} s of waiting taken off.`);
     }
-    run.done = true; run.finalView = started ? run.timer.view(run.clock()) : null;
+    run.done = true; run.finalView = started ? run.timer.view(run.clock()) : null; run.endedAt = performance.now();
+    if (wasLive && started && run.source === "gps") keepRun(run.finalView);
     if (wasLive && !quiet && started) mapEnd();
     if (wasLive && run.planned) planProgress(true);
     $$("[data-replay], #playplan").forEach(b => b.classList.remove("on"));
@@ -355,8 +375,8 @@
   // ---------------------------------------------------------------- where the positions come from
   function startGps() {
     problem = null;
-    if (!window.isSecureContext) { problem = "GPS needs this page opened over https. Open Demo to try the timer here."; return paint(); }
-    if (!navigator.geolocation) { problem = "This browser gives no position. Open Demo to try the timer here."; return paint(); }
+    if (!window.isSecureContext) { problem = { pill: "Can’t start", text: "GPS needs this page opened over https." + (STUDY ? "" : " Open Demo to try the timer here.") }; return paint(); }
+    if (!navigator.geolocation) { problem = { pill: "Can’t start", text: "This browser gives no position." + (STUDY ? "" : " Open Demo to try the timer here.") }; return paint(); }
     const before = kind;
     begin("gps", "Run with this device's GPS");
     run.watch = navigator.geolocation.watchPosition(pos => {
@@ -365,7 +385,9 @@
       if (pos.coords.accuracy <= GOOD_M) onFix({ t: pos.timestamp / 1000, lat: pos.coords.latitude, lon: pos.coords.longitude });
     }, err => {
       if (!liveGps()) return;
-      if (err.code === 1) return giveUp("Location is blocked for this site. Allow it in the browser’s site settings, then press Start run.", before);
+      if (err.code === 1) return giveUp({ pill: "Location blocked", text: /iPhone|iPad/.test(navigator.userAgent)
+        ? "This page may not use location. In Settings, open Apps, then Safari, then Location, and choose Ask or Allow. Come back, reload, and press Start run."
+        : "This page may not use location. Allow location for this site in the browser’s site settings, then press Start run." }, before);
       run.lost = true;                                        // no position for now: keep waiting, and say so
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     keepAwake();
@@ -375,7 +397,7 @@
     navigator.wakeLock.request("screen").then(lock => { if (liveGps()) run.lock = lock; else lock.release().catch(() => {}); }).catch(() => {});
   }
   function giveUp(text, before) {                             // the device will not give a position
-    if (run.timer.started()) { end(); problem = "Location was switched off, so the run ended here."; return paint(); }
+    if (run.timer.started()) { end(); problem = { pill: "Run ended", text: "Location was switched off, so the run ended here." }; return paint(); }
     stopSensors();
     run = null; kind = before; memory = recall(kind);
     $("#log").innerHTML = "";
@@ -433,6 +455,7 @@
     const li = document.createElement("li"), when = run && run.started !== null && t !== null ? clockText(t - run.started) : "";
     li.innerHTML = `<span>${when}</span>`; li.append(text);
     $("#log").prepend(li);
+    if (run) run.notes.push((when ? when + "  " : "") + text);
   }
   function row(id, value, tone) { const el = $(id); if (el.textContent !== value) el.textContent = value; el.dataset.tone = tone || ""; }
 
@@ -446,15 +469,16 @@
     if (live) body.dataset.live = run.source; else delete body.dataset.live;
 
     // the one thing to read at a glance: the state, then one sentence
-    const pill = state === "ready" ? ["Ready", ""] : state === "ended" ? ["Run ended", "note"] : state === "locating" ? ["Finding GPS", "note"]
+    const pill = state === "ready" ? (problem ? [problem.pill, "problem"] : ["Ready", ""]) : state === "ended" ? ["Run ended", "note"] : state === "locating" ? ["Finding GPS", "note"]
       : state === "paused" ? (v.overdue ? ["No GPS", "note"] : ["Paused", "wait"]) : v && v.asking ? ["Checking the map", "note"]
       : unreached ? ["Map not reached", "note"] : v && v.refused ? ["Not a crossing", "note"] : ["Running", "go"];
     put("#state", pill[0]); $("#state").dataset.tone = pill[1];
     let line;
-    if (state === "ready") line = problem || ({ demo: "Play replay 1 to watch the timer decide.", why: "Nothing has run yet. Play replay 1 to watch the timer decide." })[body.dataset.view] || "Start a run, or open Demo to watch the timer decide.";
+    if (state === "ready") line = (problem && problem.text) || ({ demo: "Play replay 1 to watch the timer decide.", why: "Nothing has run yet. Play replay 1 to watch the timer decide." })[body.dataset.view]
+      || (STUDY ? "Press Start run when I am ready to go." : "Start a run, or open Demo to watch the timer decide.");
     else if (state === "locating") line = run.accuracy !== null && run.accuracy > GOOD_M ? `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`
       : run.lost ? "No position yet. Check that location is on, and move to open sky." : "Looking for your position…";
-    else if (state === "ended") line = problem || (run.source === "gps" ? "Run ended." : run.planned ? "My run ended." : "Replay ended.");
+    else if (state === "ended") line = (problem && problem.text) || (run.source === "gps" ? "Run ended. It is kept on this phone." : run.planned ? "My run ended." : "Replay ended.");
     else if (state === "paused" && v.overdue) line = "No good GPS reading. The timer counts on until one shows I am still here.";
     else if (gps && run.accuracy !== null && run.accuracy > GOOD_M) line = `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`;
     else if (gps && run.lost) line = "GPS signal lost. Waiting for it to come back.";
@@ -466,6 +490,15 @@
       : v.refused ? "Not a crossing. This stop counts."
       : run.replay ? `${run.title}, ${speed === 1 ? "in real time" : speed + " times faster"}${frozen ? ", frozen" : ""}.` : "";
     put("#line", line);
+    $("#line").dataset.tone = problem && (state === "ready" || state === "ended") ? "problem" : "";
+    // before a run: the crossings this phone already holds, which change how the timer acts, and a way to clear them
+    const onPhone = $("#onphone"), justForgot = !!(forgotten && forgotten.kind === "gps" && !memory.length);
+    onPhone.hidden = live || kind !== "gps" || !(memory.length || justForgot);
+    if (!onPhone.hidden) {
+      const n = justForgot ? forgotten.list.length : memory.length, words = n + (n === 1 ? " saved crossing" : " saved crossings");
+      put("#onphonetext", justForgot ? `Forgot ${words}.` : `${words} on this phone.`);
+      put("#onphonebutton", justForgot ? "Undo" : "Forget");
+    }
 
     // the clock; when a wait is taken back it counts down to the new time, with the amount beside the state
     let moving = v ? v.moving : 0, chip = "";
@@ -491,6 +524,7 @@
 
     // one button: start, or end what is running
     const main = $("#main"), label = gps ? (started ? "Hold to end run" : "Cancel") : live ? (run.planned ? "End my run" : "End replay")
+      : run && run.done && run.source === "gps" && body.dataset.view === "run" ? "New run"
       : body.dataset.view === "run" ? "Start run" : "Play replay 1";      // outside the Run view the first step is the demo, not a GPS hunt
     put("#mainlabel", label);
     main.classList.toggle("stop", live);
@@ -548,6 +582,11 @@
       + `<span>${c.stops} ${c.stops === 1 ? "stop" : "stops"}, ${c.passes || 0} ${c.passes === 1 ? "pass" : "passes"} · last seen ${seen(c)} · ${c.by === "me" ? "saved by hand" : `traffic lights ${c.signal_m} m away`}</span></div>`
       + `<button type="button" class="quiet" data-forget="${c.id}" aria-label="Forget crossing ${i + 1}"${live ? " disabled" : ""}>Forget</button></li>`).join(""));
     $("#forget").disabled = live || !memory.length;
+    put("#runcount", pastRuns.length ? `${pastRuns.length} kept` : "");
+    const day = at => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const runsHtml = pastRuns.map(r => `<li><b>${day(r.at)} · run time ${clockText(r.time)}</b>`
+      + `<span>${clockText(r.elapsed)} start to end · ${r.off - r.byHand} s waited at ${r.crossings} ${r.crossings === 1 ? "crossing" : "crossings"} · ${r.byHand} s paused by hand · ${r.km.toFixed(2)} km</span></li>`).join("");
+    if (paint.runs !== runsHtml) { paint.runs = runsHtml; $("#runlist").innerHTML = runsHtml; }
     $("#memundo").hidden = !forgotten;
     if (!chart) drawTrack();
   }
@@ -589,6 +628,15 @@
     if (held) { held = false; return; }                       // the press that ended the run
     if (liveGps()) { if (!run.timer.started() || e.detail === 0) end(); return; }   // before the first position a tap cancels; from the keyboard, Enter ends; a short tap does not
     if (liveNow()) return end();
+    if (run && run.done && run.source === "gps") {            // a finished run: first put it away, as a step of its own
+      if (performance.now() - run.endedAt < 1500) return;     // not with the press that ended it
+      if (document.body.dataset.view === "run") {
+        run = null; problem = null;
+        $("#log").innerHTML = "";
+        mapStart(); mapSaved(); paint(); Plan.lock();
+        return;
+      }
+    }
     if (document.body.dataset.view === "run") startGps(); else startReplay("first");
   });
   $("#freeze").addEventListener("click", () => { if (liveNow() && run.replay) { frozen = !frozen; paint(); } });
@@ -610,13 +658,22 @@
   $$("[data-replay]").forEach(b => b.addEventListener("click", () => startReplay(b.dataset.replay)));
   $("#playplan").addEventListener("click", startPlanned);
   $("#speed").addEventListener("change", e => { speed = +e.target.value; });
-  $("#forget").addEventListener("click", () => {              // forgetting can be undone
+  function forgetAll() {                                      // forgetting can be undone
     if (liveNow() || !memory.length) return;
     forgotten = { kind, list: memory.slice() };
     kept[kind] = memory = []; store(kind);
     html("#memundo", `<span>Forgot ${forgotten.list.length} ${forgotten.list.length === 1 ? "crossing" : "crossings"}.</span><button type="button" class="quiet" id="undoforget">Undo</button>`);
     mapSaved(); Plan.refresh(); paint();
-  });
+  }
+  function undoForget() {
+    if (!forgotten) return;
+    kept[forgotten.kind] = forgotten.list;
+    if (kind === forgotten.kind) memory = forgotten.list;
+    store(forgotten.kind); forgotten = null;
+    mapSaved(); Plan.refresh(); paint();
+  }
+  $("#forget").addEventListener("click", forgetAll);
+  $("#onphonebutton").addEventListener("click", () => { if (memory.length) forgetAll(); else undoForget(); });
   $("#memlist").addEventListener("click", e => {              // forgetting one crossing, which can also be undone
     const id = e.target.dataset && e.target.dataset.forget, i = memory.findIndex(c => c.id === id);
     if (!id || i < 0 || liveNow()) return;
@@ -625,14 +682,8 @@
     html("#memundo", `<span>Forgot crossing ${i + 1}.</span><button type="button" class="quiet" id="undoforget">Undo</button>`);
     mapSaved(); Plan.refresh(); paint();
   });
-  $("#memundo").addEventListener("click", e => {
-    if (e.target.id !== "undoforget" || !forgotten) return;
-    kept[forgotten.kind] = forgotten.list;
-    if (kind === forgotten.kind) memory = forgotten.list;
-    store(forgotten.kind); forgotten = null;
-    mapSaved(); Plan.refresh(); paint();
-  });
-  addEventListener("hashchange", () => setView(location.hash.slice(1), true));
+  $("#memundo").addEventListener("click", e => { if (e.target.id === "undoforget") undoForget(); });
+  addEventListener("hashchange", () => setView(location.hash.slice(1), true));   // (the study link stays on the Run view whatever the address says)
   wide.addEventListener("change", () => setView(document.body.dataset.view, true));
 
   speed = +$("#speed").value;

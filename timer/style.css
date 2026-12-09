@@ -5,7 +5,7 @@
 :root{
   --ink:#14213D; --ink2:#34405A; --grey:#566072; --line:#DDE2EA; --panel:#F3F5F8; --paper:#FAFAF9; --white:#fff;
   --teal:#0E7C7B; --teal-d:#0A6362; --teal-tint:#E3F2F1;
-  --amber:#B45309; --amber-mark:#D9730D; --amber-tint:#FFF4E6; --amber-ink:#7A4A12;
+  --problem:#B3261E; --amber:#B45309; --amber-mark:#D9730D; --amber-tint:#FFF4E6; --amber-ink:#7A4A12;
   --bar:56px; --nav:60px; --ease:cubic-bezier(.16,1,.3,1);
 }
 *{box-sizing:border-box}
@@ -89,6 +89,18 @@ body:not(.has-map) #map{display:none}
 .pill[data-tone=go]{background:var(--teal);color:#fff}
 .pill[data-tone=wait]{background:var(--amber);color:#fff}
 .pill[data-tone=note]{background:var(--ink);color:#fff}
+.pill[data-tone=problem]{background:var(--problem);color:#fff}
+.line[data-tone=problem]{color:var(--problem)}
+/* the crossings this phone already holds, said before a run starts */
+.onphone{grid-area:3/1/4/4;margin:6px 0 0;font-size:.9375rem;color:var(--ink2)}
+.onphone button{min-height:44px}
+body:not([data-view=run]) .onphone{display:none}
+/* the link for a study: only the run, no way into Demo or Why */
+body[data-study] .views,body[data-study] #demo,body[data-study] #why{display:none !important}
+@media (max-width:999px){                                   /* on a phone the tab bar's room goes to the run */
+  body[data-study]{grid-template-rows:minmax(0,1fr) 0}
+  body[data-study][data-view=run] .clock{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
 .back{padding:3px 9px;border-radius:999px;background:var(--amber);color:#fff;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;
   animation:back .28s var(--ease)}
 @keyframes back{from{opacity:0;transform:translateY(8px) scale(.86)}}
@@ -205,6 +217,12 @@ body[data-state=ended] .seesblock{display:none}
 #memlist li:first-child{border-top:0;padding-top:0}
 #memlist b{display:block}
 #memlist span{color:var(--grey);font-size:.875rem;font-variant-numeric:tabular-nums}
+#runlist{list-style:none;margin:0;padding:0}
+#runlist li{padding:9px 0;border-top:1px solid var(--line)}
+#runlist li:first-child{border-top:0;padding-top:0}
+#runlist b{display:block;font-variant-numeric:tabular-nums}
+#runlist span{color:var(--grey);font-size:.875rem;font-variant-numeric:tabular-nums}
+#runlist:empty::after{content:"No GPS run yet. A finished run is kept here.";color:var(--grey);font-size:.9375rem}
 #memlist:empty::after{content:"Nothing saved yet. A crossing is saved the first time I stop at its traffic lights.";color:var(--grey);font-size:.9375rem}
 .undo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:6px 6px 6px 12px;border-radius:10px;
   background:var(--panel);font-size:.9375rem}

@@ -24,6 +24,10 @@ Then open <http://localhost:8000>. The app has three views, switched with the ta
 - **Demo**: three replays and a run of your own, to watch the timer decide without going for a run.
 - **Why**: what the timer sees at each reading, a log of what it decided, and the saved crossings.
 
+Before a GPS run starts, the Run view says how many crossings this phone already has saved, with a Forget next to it, because a saved crossing changes how the timer acts there. When a GPS run ends, its result stays on screen until *New run* is pressed, and it is also kept on the phone: the last 30 runs are listed in Why under "My runs on this phone" (run time, start to end, seconds waited at crossings, seconds paused by hand, distance).
+
+**A link for a study.** Adding `?study` to the address (for example `.../timer/?study`) shows only the Run view: no Demo, no Why and no tab bar. It uses the same saved crossings and kept runs as the normal link on that phone, so the results can be read afterwards in Why.
+
 **The runner has the last word.** During a run a *Pause* button pauses and resumes by hand. While the timer is paused, or has just let a stop count, one more button overrules it: *Not a crossing* puts the seconds back on the time, and *This is a crossing* takes the wait off and saves the place. After an overrule, and after a *Resume* by hand, the timer leaves that place alone, with no pause of its own there, until the runner has been more than 30 m from it. So a runner who pauses by hand at a light and resumes will not see an automatic pause at that light on the same visit.
 
 A phone opens on Run and a laptop on Demo. In Demo, play the replays in order:
