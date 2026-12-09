@@ -1,0 +1,36 @@
+# Endomondo (FitRec) data and files derived from individual runs: academic use only, not redistributed
+/evaluation/crossing/endomondo/crossings.csv
+/evaluation/crossing/endomondo/visits.csv
+/evaluation/crossing/endomondo/visit-traces.jsonl.gz
+/evaluation/crossing/endomondo/cache/
+/evaluation/crossing/endomondo/out/
+endomondoHR.json.gz
+
+# Earlier project directions that are not part of this submission
+/app/
+/DESIGN.md
+/PRODUCT.md
+/.impeccable/
+/thumb-reach-toolbar.png
+/evaluation/*
+!/evaluation/crossing/
+/evaluation/crossing/*
+!/evaluation/crossing/endomondo/
+/submission/demo.mp4
+/submission/presentation.pdf
+/submission/research-report.pdf
+/submission/toolbar-source.zip
+
+# Older versions of the deliverables; the deck builder needs one page template from there
+/submission/previous/*
+!/submission/previous/running-timer.html
+
+# Working files
+/evaluation/crossing/endomondo/build/video/work/
+.DS_Store
+__pycache__/
+*.pyc
+.claude/
+/submission/running-timer-video-silent.mp4
+# The recorded video predates the current app and results; it is added again once it has been re-recorded
+/submission/running-timer-video.mp4

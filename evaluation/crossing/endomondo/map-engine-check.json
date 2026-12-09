@@ -1,0 +1,21 @@
+{
+ "visits": 108075,
+ "identical": 108075,
+ "scored_visits": 91396,
+ "bench": {
+  "stops": 2931,
+  "passes": 88465,
+  "median_s": 0,
+  "mean_s": 7.5,
+  "stops_never_paused": 674,
+  "passes_paused": 1639
+ },
+ "app": {
+  "stops": 2931,
+  "passes": 88465,
+  "median_s": 0,
+  "mean_s": 7.5,
+  "stops_never_paused": 674,
+  "passes_paused": 1639
+ }
+}

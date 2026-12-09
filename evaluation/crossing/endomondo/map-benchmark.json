@@ -1,0 +1,334 @@
+{
+ "fading": {
+  "saved_s_per_stop": 9.09,
+  "wrongly_removed_s_per_run_through": 0.452,
+  "break_even_share_of_stops": 0.0474,
+  "timer_paused_at_stops": 0.978,
+  "timer_paused_at_run_throughs": 0.077,
+  "break_even_share_of_visits_with_a_pause": 0.1194,
+  "judged_on_visits": 9
+ },
+ "at_crossings_the_runner_had_already_saved": {
+  "Timer left running": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 23.0,
+   "standing_counted_as_running_s_per_stop": 29.8,
+   "stops_never_paused": 1562,
+   "passes_paused": 0,
+   "running_removed_s_per_100_passes": 0.0,
+   "running_removed_s_per_stop": 0.0,
+   "timing_error_s": 46604
+  },
+  "Plain GPS pause": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 10.0,
+   "standing_counted_as_running_s_per_stop": 16.7,
+   "stops_never_paused": 222,
+   "passes_paused": 1439,
+   "running_removed_s_per_100_passes": 46.4,
+   "running_removed_s_per_stop": 3.7,
+   "timing_error_s": 40473
+  },
+  "Back-dated GPS pause, no memory": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 3.0,
+   "standing_counted_as_running_s_per_stop": 4.2,
+   "stops_never_paused": 29,
+   "passes_paused": 1537,
+   "running_removed_s_per_100_passes": 51.8,
+   "running_removed_s_per_stop": 1.1,
+   "timing_error_s": 17767
+  },
+  "Crossing timer, no memory": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 5.0,
+   "standing_counted_as_running_s_per_stop": 11.3,
+   "stops_never_paused": 474,
+   "passes_paused": 394,
+   "running_removed_s_per_100_passes": 17.2,
+   "running_removed_s_per_stop": 1.0,
+   "timing_error_s": 22465
+  },
+  "Crossing-memory pause, own memory": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 0.0,
+   "standing_counted_as_running_s_per_stop": 2.0,
+   "stops_never_paused": 38,
+   "passes_paused": 1420,
+   "running_removed_s_per_100_passes": 62.5,
+   "running_removed_s_per_stop": 1.2,
+   "timing_error_s": 16657
+  },
+  "Crossing-memory pause, pooled memory": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 0.0,
+   "standing_counted_as_running_s_per_stop": 2.3,
+   "stops_never_paused": 52,
+   "passes_paused": 1304,
+   "running_removed_s_per_100_passes": 57.8,
+   "running_removed_s_per_stop": 1.2,
+   "timing_error_s": 16188
+  },
+  "Crossing timer, map alone": {
+   "stops": 1562,
+   "passes": 18565,
+   "median_counted_s_per_stop": 0.0,
+   "standing_counted_as_running_s_per_stop": 2.0,
+   "stops_never_paused": 38,
+   "passes_paused": 1402,
+   "running_removed_s_per_100_passes": 61.8,
+   "running_removed_s_per_stop": 1.2,
+   "timing_error_s": 16443
+  }
+ },
+ "gps_pauses_with_speeds_rounded": {
+  "Plain GPS pause": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 13,
+   "standing_counted_as_running_s_per_stop": 18.8,
+   "stops_never_paused": 630,
+   "passes_paused": 2747,
+   "running_removed_s_per_100_passes": 17.8,
+   "running_removed_s_per_stop": 3.1,
+   "timing_error_s": 79898
+  },
+  "Back-dated GPS pause, no memory": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 4,
+   "standing_counted_as_running_s_per_stop": 4.6,
+   "stops_never_paused": 151,
+   "passes_paused": 3008,
+   "running_removed_s_per_100_passes": 22.0,
+   "running_removed_s_per_stop": 0.6,
+   "timing_error_s": 34544
+  }
+ },
+ "scan": {
+  "runs": 97360,
+  "runners": 844,
+  "signal_nodes": 50759,
+  "crossings_on_the_map": 8815,
+  "crossings_visited": 4218,
+  "visits": {
+   "pass": 102026,
+   "slow": 4583,
+   "stop": 3930
+  },
+  "squares_asked": 29,
+  "squares_failed": 1,
+  "constants": {
+   "visit_m": 20,
+   "join_m": 40,
+   "map_m": 35,
+   "cell_deg": 0.25,
+   "min_runs": 20,
+   "away_s": 90
+  }
+ },
+ "counts": {
+  "repeated_visits_left_out": 2431,
+  "crossings": 4218,
+  "crossings_where_nobody_stops": 3230,
+  "pass": 99744,
+  "scored": 91396,
+  "first_visits_to_a_crossing": 3398,
+  "stops_where_pooled_memory_had_a_place": 2144,
+  "stops_where_own_memory_had_a_place": 1562,
+  "slow": 4500,
+  "slow_encounters_reported": 3285,
+  "stop": 3864
+ },
+ "rules": {
+  "Timer left running": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 23,
+   "standing_counted_as_running_s_per_stop": 28.7,
+   "spread_counted_s_per_stop": {
+    "p5": 12,
+    "q1": 15,
+    "q3": 35,
+    "p95": 63
+   },
+   "stops_never_paused": 2931,
+   "stops_with_nothing_left": 0,
+   "timing_error_s": 84133,
+   "passes_paused": 0,
+   "share_of_passes_paused": 0.0,
+   "running_removed_s_per_100_passes": 0.0,
+   "running_removed_s_per_stop": 0.0,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 0,
+   "running_removed_s_per_100_passes_where_nobody_stops": 0.0,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 0,
+   "removed_s_per_slow_encounter": 0.0
+  },
+  "Plain GPS pause": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 12,
+   "standing_counted_as_running_s_per_stop": 17.7,
+   "spread_counted_s_per_stop": {
+    "p5": 3,
+    "q1": 7,
+    "q3": 21,
+    "p95": 49
+   },
+   "stops_never_paused": 493,
+   "stops_with_nothing_left": 31,
+   "timing_error_s": 82707,
+   "passes_paused": 3480,
+   "share_of_passes_paused": 0.0393,
+   "running_removed_s_per_100_passes": 23.3,
+   "running_removed_s_per_stop": 3.5,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 929,
+   "running_removed_s_per_100_passes_where_nobody_stops": 13.7,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 720,
+   "removed_s_per_slow_encounter": 2.1
+  },
+  "Back-dated GPS pause, no memory": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 3,
+   "standing_counted_as_running_s_per_stop": 3.8,
+   "spread_counted_s_per_stop": {
+    "p5": 0,
+    "q1": 1,
+    "q3": 5,
+    "p95": 10
+   },
+   "stops_never_paused": 76,
+   "stops_with_nothing_left": 649,
+   "timing_error_s": 38379,
+   "passes_paused": 3855,
+   "share_of_passes_paused": 0.0436,
+   "running_removed_s_per_100_passes": 28.0,
+   "running_removed_s_per_stop": 0.8,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 1042,
+   "running_removed_s_per_100_passes_where_nobody_stops": 15.9,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 971,
+   "removed_s_per_slow_encounter": 3.0
+  },
+  "Crossing timer, no memory": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 5,
+   "standing_counted_as_running_s_per_stop": 12.4,
+   "spread_counted_s_per_stop": {
+    "p5": 0,
+    "q1": 1,
+    "q3": 16,
+    "p95": 44
+   },
+   "stops_never_paused": 1110,
+   "stops_with_nothing_left": 673,
+   "timing_error_s": 43896,
+   "passes_paused": 608,
+   "share_of_passes_paused": 0.0069,
+   "running_removed_s_per_100_passes": 5.8,
+   "running_removed_s_per_stop": 0.8,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 91,
+   "running_removed_s_per_100_passes_where_nobody_stops": 2.1,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 378,
+   "removed_s_per_slow_encounter": 1.9
+  },
+  "Crossing-memory pause, own memory": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 0,
+   "standing_counted_as_running_s_per_stop": 7.5,
+   "spread_counted_s_per_stop": {
+    "p5": 0,
+    "q1": 0,
+    "q3": 8,
+    "p95": 35
+   },
+   "stops_never_paused": 674,
+   "stops_with_nothing_left": 1505,
+   "timing_error_s": 38088,
+   "passes_paused": 1634,
+   "share_of_passes_paused": 0.0185,
+   "running_removed_s_per_100_passes": 15.3,
+   "running_removed_s_per_stop": 0.9,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 127,
+   "running_removed_s_per_100_passes_where_nobody_stops": 2.7,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 641,
+   "removed_s_per_slow_encounter": 2.8
+  },
+  "Crossing-memory pause, pooled memory": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 0,
+   "standing_counted_as_running_s_per_stop": 4.4,
+   "spread_counted_s_per_stop": {
+    "p5": 0,
+    "q1": 0,
+    "q3": 3,
+    "p95": 21
+   },
+   "stops_never_paused": 367,
+   "stops_with_nothing_left": 1860,
+   "timing_error_s": 34047,
+   "passes_paused": 2153,
+   "share_of_passes_paused": 0.0243,
+   "running_removed_s_per_100_passes": 20.6,
+   "running_removed_s_per_stop": 0.9,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 91,
+   "running_removed_s_per_100_passes_where_nobody_stops": 2.1,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 844,
+   "removed_s_per_slow_encounter": 3.4
+  },
+  "Crossing timer, map alone": {
+   "stops": 2931,
+   "passes": 88465,
+   "median_counted_s_per_stop": 0,
+   "standing_counted_as_running_s_per_stop": 1.8,
+   "spread_counted_s_per_stop": {
+    "p5": 0,
+    "q1": 0,
+    "q3": 0,
+    "p95": 10
+   },
+   "stops_never_paused": 96,
+   "stops_with_nothing_left": 2251,
+   "timing_error_s": 35350,
+   "passes_paused": 3317,
+   "share_of_passes_paused": 0.0375,
+   "running_removed_s_per_100_passes": 30.9,
+   "running_removed_s_per_stop": 0.9,
+   "passes_where_nobody_stops": 39901,
+   "passes_paused_where_nobody_stops": 770,
+   "running_removed_s_per_100_passes_where_nobody_stops": 15.4,
+   "slow_encounters": 3285,
+   "slow_encounters_paused": 1029,
+   "removed_s_per_slow_encounter": 3.9
+  }
+ },
+ "median_stop_s": 23,
+ "constants": {
+  "slow_mps": 1.0,
+  "zone_m": 30,
+  "hold_m": 12,
+  "map_m": 35,
+  "late_s": 12
+ }
+}

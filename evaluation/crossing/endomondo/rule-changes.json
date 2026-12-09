@@ -1,0 +1,184 @@
+{
+ "stops_at_a_crossing_already_saved": 1562,
+ "never_paused_by_the_first_version": 154,
+ "why": {
+  "at another corner, over 30 m from the saved spot, and not two slow readings in a row": 72,
+  "the slow reading came after the runner had drifted over 12 m from where they arrived": 54,
+  "no reading during the stop was under 1 m/s": 28
+ },
+ "rule": {
+  "all visits": {
+   "own memory": {
+    "first version": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 2,
+     "standing_counted_as_running_s_per_stop": 9.6,
+     "stops_never_paused": 790,
+     "passes_paused": 1383,
+     "running_removed_s_per_100_passes": 12.8,
+     "timing_error_s": 42146
+    },
+    "a slow reading always pauses": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 1,
+     "standing_counted_as_running_s_per_stop": 8.5,
+     "stops_never_paused": 745,
+     "passes_paused": 1454,
+     "running_removed_s_per_100_passes": 13.7,
+     "timing_error_s": 39466
+    },
+    "whole junction": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 2,
+     "standing_counted_as_running_s_per_stop": 8.9,
+     "stops_never_paused": 732,
+     "passes_paused": 1534,
+     "running_removed_s_per_100_passes": 14.1,
+     "timing_error_s": 41225
+    },
+    "both changes": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 0,
+     "standing_counted_as_running_s_per_stop": 7.5,
+     "stops_never_paused": 674,
+     "passes_paused": 1634,
+     "running_removed_s_per_100_passes": 15.3,
+     "timing_error_s": 38088
+    }
+   },
+   "pooled memory": {
+    "first version": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 0,
+     "standing_counted_as_running_s_per_stop": 7.4,
+     "stops_never_paused": 548,
+     "passes_paused": 1728,
+     "running_removed_s_per_100_passes": 16.3,
+     "timing_error_s": 38954
+    },
+    "a slow reading always pauses": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 0,
+     "standing_counted_as_running_s_per_stop": 5.6,
+     "stops_never_paused": 453,
+     "passes_paused": 1871,
+     "running_removed_s_per_100_passes": 18.0,
+     "timing_error_s": 35191
+    },
+    "whole junction": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 0,
+     "standing_counted_as_running_s_per_stop": 6.7,
+     "stops_never_paused": 487,
+     "passes_paused": 1955,
+     "running_removed_s_per_100_passes": 18.3,
+     "timing_error_s": 38742
+    },
+    "both changes": {
+     "stops": 2931,
+     "passes": 88465,
+     "median_counted_s_per_stop": 0,
+     "standing_counted_as_running_s_per_stop": 4.4,
+     "stops_never_paused": 367,
+     "passes_paused": 2153,
+     "running_removed_s_per_100_passes": 20.6,
+     "timing_error_s": 34047
+    }
+   }
+  },
+  "crossings already saved": {
+   "own memory": {
+    "first version": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 6.0,
+     "stops_never_paused": 154,
+     "passes_paused": 1169,
+     "running_removed_s_per_100_passes": 50.6,
+     "timing_error_s": 20730
+    },
+    "a slow reading always pauses": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 3.9,
+     "stops_never_paused": 109,
+     "passes_paused": 1240,
+     "running_removed_s_per_100_passes": 54.7,
+     "timing_error_s": 18049
+    },
+    "whole junction": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 4.7,
+     "stops_never_paused": 96,
+     "passes_paused": 1320,
+     "running_removed_s_per_100_passes": 56.6,
+     "timing_error_s": 19795
+    },
+    "both changes": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 2.0,
+     "stops_never_paused": 38,
+     "passes_paused": 1420,
+     "running_removed_s_per_100_passes": 62.5,
+     "timing_error_s": 16657
+    }
+   },
+   "pooled memory": {
+    "first version": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 5.4,
+     "stops_never_paused": 129,
+     "passes_paused": 1099,
+     "running_removed_s_per_100_passes": 47.8,
+     "timing_error_s": 19386
+    },
+    "a slow reading always pauses": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 3.2,
+     "stops_never_paused": 81,
+     "passes_paused": 1181,
+     "running_removed_s_per_100_passes": 52.4,
+     "timing_error_s": 16722
+    },
+    "whole junction": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 4.7,
+     "stops_never_paused": 105,
+     "passes_paused": 1209,
+     "running_removed_s_per_100_passes": 52.3,
+     "timing_error_s": 19076
+    },
+    "both changes": {
+     "stops": 1562,
+     "passes": 18565,
+     "median_counted_s_per_stop": 0.0,
+     "standing_counted_as_running_s_per_stop": 2.3,
+     "stops_never_paused": 52,
+     "passes_paused": 1304,
+     "running_removed_s_per_100_passes": 57.8,
+     "timing_error_s": 16188
+    }
+   }
+  }
+ },
+ "visits_checked_against_map_benchmark": 108075
+}

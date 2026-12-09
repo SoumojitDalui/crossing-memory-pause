@@ -1,0 +1,89 @@
+{
+ "visits": 14659,
+ "saved": {
+  "visits": 12411,
+  "identical": 12377,
+  "differ_by_an_ordinary_pause_elsewhere": 32
+ },
+ "not_saved": {
+  "visits": 2248,
+  "identical": 2192
+ },
+ "bench": {
+  "median_s": 0.0,
+  "mean_s": 3.4,
+  "stops": 770,
+  "passes": 12174,
+  "passes_paused": 701
+ },
+ "app": {
+  "median_s": 0.0,
+  "mean_s": 3.2,
+  "stops": 770,
+  "passes": 12174,
+  "passes_paused": 722
+ },
+ "speed_rounding": {
+  "Plain GPS pause": {
+   "rounded_to_half": {
+    "median_s": 15.0,
+    "mean_s": 21.0,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 958
+   },
+   "not_rounded": {
+    "median_s": 14.0,
+    "mean_s": 19.8,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 1320
+   }
+  },
+  "Back-dated GPS pause": {
+   "rounded_to_half": {
+    "median_s": 3.0,
+    "mean_s": 4.9,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 1059
+   },
+   "not_rounded": {
+    "median_s": 2.0,
+    "mean_s": 3.7,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 1479
+   }
+  },
+  "Crossing-memory pause": {
+   "rounded_to_half": {
+    "median_s": 0.0,
+    "mean_s": 3.4,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 701
+   },
+   "not_rounded": {
+    "median_s": 0.0,
+    "mean_s": 3.3,
+    "stops": 770,
+    "passes": 12174,
+    "passes_paused": 712
+   }
+  }
+ },
+ "fading": {
+  "share_of_visits_with_a_pause": 0.1197,
+  "judged_on_last_visits": 9,
+  "from_benchmark": {
+   "saved_s_per_stop": 9.09,
+   "wrongly_removed_s_per_run_through": 0.452,
+   "break_even_share_of_stops": 0.0474,
+   "timer_paused_at_stops": 0.978,
+   "timer_paused_at_run_throughs": 0.077,
+   "break_even_share_of_visits_with_a_pause": 0.1194,
+   "judged_on_visits": 9
+  }
+ }
+}

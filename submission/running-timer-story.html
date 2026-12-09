@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The crossing-memory pause: a run timer that remembers the crossing</title>
+<style>
+:root{--ink:#14213D;--teal:#0E7C7B;--amber:#D9730D;--grey:#5B6472;--soft:#C9CED6;--panel:#F3F5F8;--paper:#FBFBFC;--grid:#E4E8ED;--road:#454C5A}
+*{box-sizing:border-box}
+html{scroll-snap-type:y proximity}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,p{margin:0}
+.progress{position:fixed;left:0;top:0;height:4px;width:0;background:var(--teal);z-index:30}
+.meta{position:fixed;right:16px;bottom:12px;z-index:30;font-size:13px;color:var(--grey);background:rgba(255,255,255,.9);padding:6px 12px;border-radius:999px;border:1px solid var(--grid);font-variant-numeric:tabular-nums}
+.notes{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);width:min(980px,86vw);z-index:29;background:var(--ink);color:#fff;padding:14px 20px;border-radius:12px;font-size:17px;line-height:1.45;display:none}
+body.shownotes .notes{display:block}
+[data-stop]{scroll-snap-align:start}
+.kicker{font-size:clamp(12px,1vw,16px);font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);margin-bottom:1.2vh}
+h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
+.lead{font-size:clamp(16px,1.3vw,23px);line-height:1.45;color:var(--grey);margin-top:2.2vh;max-width:34em}
+.lead b{color:var(--ink)}.small{font-size:clamp(12px,.95vw,15px);color:var(--grey);margin-top:1.6vh;line-height:1.4}
+
+/* title and end */
+.cover{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 7vw;position:relative}
+.cover h1{font-size:clamp(34px,5.2vw,88px);line-height:1.02;letter-spacing:-.02em;max-width:13em;border-left:.16em solid var(--teal);padding-left:.32em}
+.cover .who{font-size:clamp(18px,1.7vw,28px);margin-top:4vh;font-weight:bold}
+.cover .who span{font-weight:normal;color:var(--grey)}
+.cover .lead{margin-top:3vh;font-size:clamp(18px,1.7vw,28px)}
+.hint{position:absolute;left:7vw;bottom:5vh;font-size:14px;color:var(--grey)}
+.hint kbd{font-family:inherit;border:1px solid var(--soft);border-radius:5px;padding:1px 6px;background:#fff}
+
+#titlecard h1{max-width:16em}
+#titlecard h1 span{display:block;font-size:.4em;font-weight:normal;letter-spacing:0;line-height:1.25;margin-top:.55em;color:var(--grey)}
+#titlecard{position:fixed;inset:0;z-index:6;transform-origin:20% 50%;transition:opacity .5s,transform .8s cubic-bezier(.3,.7,.2,1)}
+#titlecard.off{opacity:0;transform:translateY(-9vh) scale(.94);pointer-events:none}
+
+/* the idea text is pinned beside the scene: it comes in from the right with the scene, as the three ways are swiped off to the left */
+#idea+.step{margin-top:-100vh}                                /* the pinned text takes no room of its own, and leaves with the scene */
+#idea{position:sticky;top:0;height:100vh;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:center;
+  padding:0 3vw 0 7vw;opacity:0;transform:translateX(45vw);transition:opacity .45s,transform .8s cubic-bezier(.3,.7,.2,1)}
+#idea.show{opacity:1;transform:none;transition-delay:.22s}      /* the text follows the scene in, once the three ways have started to leave */
+
+/* runner scene */
+.scene{display:grid;grid-template-columns:minmax(280px,36%) 1fr}
+.step{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 3vw 0 7vw;opacity:.25;transition:opacity .5s}
+.step.on{opacity:1}
+.stage{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;gap:1.6vh;padding:3.5vh 3vw 6.5vh 0}
+.stage svg{flex:0 1 auto;aspect-ratio:1000/620;min-height:0;width:100%;background:#fff;border:1px solid var(--grid);border-radius:18px}
+.hud{display:grid;grid-template-columns:auto 1fr;gap:2.4vw;align-items:center;background:var(--panel);border-radius:16px;padding:1.6vh 1.8vw;transition:opacity .4s}
+.stage[data-step=memory] .hud{opacity:0}
+.stage{transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.stage[data-step=title],.stage[data-step=problem],.stage[data-step^=options]{transform:translateX(var(--solo,-16.5vw))}
+.stage[data-step=title]>svg{opacity:0;transform:scale(.88)}.stage[data-step=title] .hud{opacity:0;transform:translateY(25%) scale(.88)}
+.stage[data-step=title] .ctl{opacity:0;pointer-events:none}
+.stage>svg,.hud{transition:opacity .5s,transform .8s cubic-bezier(.3,.7,.2,1)}
+#trio{position:absolute;inset:3.5vh 3vw 6.5vh 0;display:flex;flex-direction:column;justify-content:center;gap:1.2vh;opacity:0;pointer-events:none;transition:opacity .5s}
+.stage[data-step^=options] #trio{opacity:1}
+.stage[data-step=options]>svg{opacity:0;transform:scale(.5)}.stage[data-step=options] .hud{opacity:0;transform:translateY(-70%) scale(.5)}
+/* once the third way is on screen, the big scene waits off to the right, ready to be swiped in */
+.stage[data-step=options3]>svg,.stage[data-step=options3] .hud{opacity:0;transform:translateX(75%)}
+/* the two rows fan out from the middle, where the single scene shrank to; the third is added below them on the next step */
+#trio .trow{opacity:0;transition:opacity .45s,transform .8s cubic-bezier(.3,.7,.2,1),max-height .7s,padding .7s,margin .7s,border-width .7s}
+#trio .trow:nth-child(2){transform:translateY(50%) scale(.7)}#trio .trow:nth-child(3){transform:translateY(-50%) scale(.7)}
+#trio .trow:nth-child(4){max-height:0;padding-top:0;padding-bottom:0;border-width:0;margin-top:-1.2vh;overflow:hidden;transform:translateX(45%)}
+#trio .kicker span{opacity:0;transition:opacity .5s}
+.stage[data-step^=options] #trio .trow:nth-child(2),.stage[data-step^=options] #trio .trow:nth-child(3){opacity:1;transform:none}
+.stage[data-step=options] #trio .trow:nth-child(2){transition-delay:.12s}.stage[data-step=options] #trio .trow:nth-child(3){transition-delay:.22s}
+.stage[data-step=options3] #trio .trow:nth-child(4),.stage[data-step=auto] #trio .trow:nth-child(4){max-height:36vh;padding-top:1vh;padding-bottom:.6vh;border-width:1px;margin-top:0}
+.stage[data-step=options3] #trio .trow:nth-child(4){opacity:1;transform:none}
+.stage[data-step=options3] #trio .kicker span,.stage[data-step=auto] #trio .kicker span{opacity:1}
+/* my idea: the three ways are swiped off to the left */
+.stage[data-step=auto] #trio{opacity:0;transition:opacity .35s .4s}
+.stage[data-step=auto] #trio .trow{opacity:1;transform:translateX(-140%)}
+#trio .kicker{transition:transform .8s cubic-bezier(.3,.7,.2,1)}.stage[data-step=auto] #trio .kicker{transform:translateX(-140%)}
+.stage[data-step=auto] #trio .trow:nth-child(3){transition-delay:.05s}.stage[data-step=auto] #trio .trow:nth-child(4){transition-delay:.1s}
+/* play / pause, restart and a bar to drag, in the bottom corner of the animation */
+.ctl{position:absolute;left:0;bottom:1vh;z-index:3;transition:top .5s,opacity .5s;display:flex;align-items:center;gap:8px;width:min(380px,calc(100% - 3vw));padding:3px 14px 3px 4px;background:#fff;border:1px solid var(--grid);border-radius:999px}
+.ctl button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ctl button:hover{background:var(--teal);color:#fff}
+.ctl button svg{width:14px;height:14px;aspect-ratio:auto;background:none;border:0;border-radius:0;flex:none}
+.ctl input{flex:1;min-width:0;margin:0;accent-color:var(--teal);cursor:pointer}
+.ctl .iplay,.ctl.paused .ipause{display:none}.ctl.paused .iplay{display:block}
+.trow{background:#fff;border:1px solid var(--grid);border-radius:14px;padding:1vh 1.2vw .6vh}
+.ttitle{font-size:clamp(15px,1.35vw,24px);font-weight:bold;color:var(--ink)}
+.tnote{font-size:.7em;font-weight:normal;color:var(--grey);margin-left:.6em}
+.trow svg{width:100%;height:auto;aspect-ratio:1000/160;flex:none;max-height:none;display:block;background:none;border:0;border-radius:0;overflow:hidden}
+.timer{display:grid;grid-template-columns:auto auto;column-gap:1.4vw;align-items:center}
+.pill{grid-column:1/3;justify-self:start;font-size:12px;font-weight:bold;letter-spacing:.08em;padding:4px 10px;border-radius:999px;background:var(--teal);color:#fff;margin-bottom:.6vh}
+.pill.paused{background:var(--ink)}
+.pill.warn{background:var(--amber)}
+.clock{font-size:clamp(30px,3.6vw,60px);font-weight:bold;font-variant-numeric:tabular-nums;line-height:1}
+.pace{font-size:clamp(15px,1.3vw,22px);font-variant-numeric:tabular-nums;color:var(--grey)}
+.pace b{color:var(--ink);font-size:1.25em}
+.pace.warn b{color:var(--amber)}
+.pace.good b{color:var(--teal)}
+.lost{transition:opacity .4s}
+.lost.off{opacity:0}
+.lost-h{display:flex;justify-content:space-between;align-items:baseline;font-size:clamp(13px,1.05vw,17px);color:var(--grey)}
+.lost-h b{font-size:clamp(22px,2.2vw,38px);color:var(--amber);font-variant-numeric:tabular-nums}
+.lost.hand .lost-h b{color:var(--grey)}
+.lost.auto .lost-h b{color:var(--teal)}
+.track{position:relative;height:18px;background:#fff;border:1px solid var(--soft);border-radius:5px;margin-top:.6vh;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;left:0;width:0;background:var(--amber)}
+.track i.b{background:repeating-linear-gradient(135deg,var(--grey) 0 2px,#fff 2px 6px)}
+.lost.hand .track i.a{background:var(--grey)}
+.lost.auto .track i.a{background:var(--teal)}
+.track u{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:0}
+
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--grey);margin-top:2px}
+.lost-note{font-size:clamp(12px,.95vw,15px);color:var(--ink);min-height:1.3em;margin-top:2px}
+
+/* scene svg */
+.gps circle{fill:#fff;stroke:var(--teal);stroke-width:3.5}
+.gps .low circle{stroke:var(--amber);fill:#FBE6D2}
+.gps text{font-size:13.5px;fill:var(--grey);text-anchor:middle;paint-order:stroke;stroke:#F4F1EA;stroke-width:4px;stroke-linejoin:round}
+.gps .low text{fill:var(--amber);font-weight:bold}
+.gps g{opacity:0;transition:opacity .25s}
+.gps g.show{opacity:1}
+.flag{opacity:0;transition:opacity .35s}.flag.show{opacity:1}
+.flag rect{fill:var(--ink)}.flag text{fill:#fff;font-size:14.5px;font-weight:bold}.flag line{stroke:var(--ink);stroke-width:2.2}
+.flag.teal rect{fill:var(--teal)}.flag.teal line{stroke:var(--teal)}
+.card{opacity:0;transition:opacity .45s;pointer-events:none}
+.stage[data-step=hand] #handcard,.stage[data-step=llm] #llmcard,.stage[data-step=memory] #memcard,.stage[data-step=auto] #memcard{opacity:1}
+.stage[data-step=memory] #pin,.stage[data-step=auto] #pin{opacity:1}
+.stage[data-step=gps] #legend,.stage[data-step=llm] #legend,.stage[data-step=auto] #legend{opacity:1}
+.card .bg{fill:#fff;stroke:var(--grid);stroke-width:1.5;filter:drop-shadow(0 6px 12px rgba(20,33,61,.14))}
+.card .t{font-size:17px;font-weight:bold;fill:var(--ink)}
+.card .l{font-size:14.5px;fill:var(--ink)}.card .g{font-size:13.5px;fill:var(--grey)}
+.card .sum{font-size:15.5px;font-weight:bold;fill:var(--amber);opacity:0;transition:opacity .4s}
+.card .sum.show{opacity:1}
+.hl{font-size:14.5px}.hs{font-size:13.5px}
+.mdot{fill:#E3E7EC;transition:fill .25s}.mdot.stop{fill:var(--amber)}.mdot.pass{fill:var(--teal)}.mdot.slow{fill:#9AA3B2}
+#pin{opacity:0;transition:opacity .4s}
+#pin .ring{fill:none;stroke:var(--amber);stroke-width:3.5}
+#bubble{font-size:16px;font-weight:bold;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}
+#legend{opacity:0;transition:opacity .4s;paint-order:stroke;stroke:#D5E9E0;stroke-width:4px}
+.limb{fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+/* evaluation beats */
+.beat{min-height:100vh;display:grid;grid-template-columns:minmax(280px,36%) 1fr;align-items:center}
+.beat .txt{padding:0 3vw 0 7vw}
+.beat .fig{padding:6vh 4vw 8vh 0}
+.beat .fig svg{width:100%;height:auto;max-height:78vh;display:block}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s;transition-delay:calc(var(--d,0)*1ms)}
+.on .reveal{opacity:1;transform:none}
+.big{font-size:clamp(40px,5vw,84px);font-weight:bold;letter-spacing:-.02em;line-height:1;margin-top:2.4vh;color:var(--amber)}
+.big small{font-size:.32em;font-weight:normal;color:var(--grey);letter-spacing:0;margin:0 .5em}
+.big em{font-style:normal;color:var(--grey)}
+.flow{margin:2.2vh 0 0;padding-left:1.3em;font-size:clamp(15px,1.2vw,21px);line-height:1.4;color:var(--grey)}
+.flow li{margin-bottom:1.1vh;padding-left:.2em}.flow b{color:var(--ink)}.flow li::marker{color:var(--teal);font-weight:bold}
+.tile .src{font-size:.8em;color:var(--grey)}
+.tile{background:var(--panel);border-left:5px solid var(--teal);padding:1.4vh 1.2vw;margin-top:2.2vh;font-size:clamp(14px,1.15vw,19px);line-height:1.4;border-radius:0 10px 10px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:3vh 3vw;padding:0 6vw 0 0}
+.stat{background:var(--panel);border-radius:16px;padding:3.2vh 2.2vw}
+.stat b{display:block;font-size:clamp(34px,4.4vw,76px);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.stat span{font-size:clamp(14px,1.2vw,20px);color:var(--grey)}
+.pbox{fill:#fff;stroke:var(--soft);stroke-width:1.6}.pbox.prior{stroke:var(--amber);stroke-width:2.4}.pbox.dark{fill:var(--ink);stroke:none}
+.pk{font-size:12.5px;font-weight:bold;letter-spacing:.07em;fill:var(--teal)}.pt{font-size:18px;font-weight:bold;fill:var(--ink)}.pg2{font-size:12.5px;fill:var(--grey)}
+.beat.wide{grid-template-columns:1fr;align-content:center;gap:2vh;padding:3vh 4vw 6vh}.beat.wide .txt,.beat.wide .fig{padding:0}.beat.wide .fig svg{max-height:56vh;margin:0 auto}
+.pv{font-size:19px;font-weight:bold;fill:var(--ink)}.var{font-style:italic}.sym{fill:var(--amber);color:var(--amber);font-weight:bold;font-size:15px}
+.mscene{position:relative}
+.msticky{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;gap:1.6vh;padding:3vh 4vw 6vh}
+.msticky svg{width:100%;height:auto;max-height:68vh;display:block;margin:0 auto}.msticky h2{font-size:clamp(20px,2vw,34px)}
+.msteps{margin-top:-100vh;pointer-events:none}.msteps>div{height:100vh}
+.lv2,.lv3{transition:opacity .6s .3s,fill-opacity .6s .3s}
+.lv2.off,.lv3.off{opacity:0;fill-opacity:0;transition-delay:0s;transition-duration:.25s}
+.duo{display:grid;grid-template-columns:1.87fr 1fr;gap:2vw;max-width:1340px;margin:0 auto;align-items:start}.duo svg{max-height:60vh !important}
+.ptitle{font-size:clamp(13px,1.05vw,18px);font-weight:bold;color:var(--ink);margin-bottom:.8vh}
+.legend{max-width:1180px;margin:1.4vh auto 0;font-size:clamp(11px,.92vw,15px);line-height:1.4;color:var(--grey)}.legend p{margin:0 0 .5vh}.legend b{color:var(--ink)}
+.legend ul{columns:2;column-gap:3vw;margin:0;padding:0;list-style:none}.legend li{break-inside:avoid;margin-bottom:.6vh}.beat.wide h2{font-size:clamp(20px,2vw,34px)}.ps{font-size:15px;fill:var(--grey)}
+.pa{fill:none;stroke:var(--grey);stroke-width:2.2;marker-end:url(#arr)}.pa.st{stroke:var(--ink);stroke-width:4;marker-end:url(#arrS)}
+.ax{font-size:14px;fill:var(--grey)}.axt{font-size:15px;fill:var(--grey)}
+.val{font-size:19px;font-weight:bold;fill:var(--ink)}
+.bar{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);transition:transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*110ms)}
+.hbar{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*160ms + 200ms)}
+.on .bar,.on .hbar{transform:none}
+.fade{opacity:0;transition:opacity .5s;transition-delay:calc(var(--i,0)*110ms + 500ms)}
+.on .fade{opacity:1}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.6s ease .6s}
+.on .draw{stroke-dashoffset:0}
+.rscene{position:relative}
+#result .duo svg{max-height:55vh !important}
+.rsticky{position:sticky;top:0;height:100vh;overflow:hidden}
+.rsticky>.beat,.rsticky>.cover{position:absolute;inset:0;min-height:0;transition:opacity .6s,transform .9s cubic-bezier(.3,.7,.2,1)}
+#result[data-state=thanks]>.beat{opacity:0;transform:scale(.82) translateY(-6vh);pointer-events:none}
+#result:not([data-state=thanks])>.cover{opacity:0;transform:translateY(10vh);pointer-events:none}
+/* the answer slide in steps: how it was tested, the seconds lost, the mistakes, then the answer */
+#result .say{display:none;animation:sayin .6s both}@keyframes sayin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#result[data-state=method] .say.m,#result[data-state=charts] .say.m,#result[data-state=result] .say.a,#result[data-state=thanks] .say.a{display:block}
+#result .duo>div,#result .legend p{transition:opacity .6s}
+#result[data-state=method] .duo>div{opacity:0}
+#result[data-state=method] .legend p{opacity:0}
+.rsteps{margin-top:-100vh;pointer-events:none}.rsteps>div{height:100vh}
+.pop{opacity:0;transform:translateY(26px) scale(.94);transition:opacity .5s,transform .7s cubic-bezier(.3,.7,.2,1)}
+#result[data-state=thanks] .pop{opacity:1;transform:none;transition-delay:calc(var(--d,0)*1ms)}
+.sub{font-size:clamp(13px,1.15vw,19px);line-height:1.4;color:var(--grey);margin-top:1vh;max-width:none}.sub b{color:var(--ink)}
+.recap{display:flex;gap:2vw;margin-top:5vh;flex-wrap:wrap}
+.recap div{background:var(--panel);border-radius:14px;padding:2.2vh 1.8vw;min-width:15vw}
+.recap b{display:block;font-size:clamp(26px,3vw,52px);color:var(--teal);letter-spacing:-.01em}
+.recap div>span{font-size:clamp(13px,1.05vw,18px);color:var(--grey)}
+
+@media (max-width:860px){
+  .scene{display:block}
+  .stage{height:62vh;padding:1.5vh 3vw;z-index:5;background:var(--paper)}
+  .stage[data-step=title],.stage[data-step=problem],.stage[data-step^=options]{transform:none}
+  .scene .steps{margin-top:-62vh}
+  .step{justify-content:flex-end;padding:64vh 6vw 5vh}
+  #idea{justify-content:flex-end;padding:64vh 6vw 5vh;transform:translateY(4vh)}
+  .beat{grid-template-columns:1fr;align-content:center;gap:2vh}
+  .beat .txt{padding:8vh 6vw 0}.beat .fig{padding:0 4vw 8vh}.stats{padding:0 6vw}
+}
+@media (prefers-reduced-motion:reduce){.reveal,.bar,.hbar,.fade,.draw{transition:none}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="meta" id="meta">Slide 1 of 3</div>
+<div class="notes" id="notes"></div>
+
+<header class="cover" id="titlecard">
+  <div class="kicker">CSE 518 · Research project</div>
+  <h1>The crossing-memory pause<span>A run timer that remembers the crossing</span></h1>
+  <p class="who" id="who"></p>
+  <div class="hint">Scroll, or press <kbd>↓</kbd> / <kbd>space</kbd> to move on · <kbd>N</kbd> shows my notes · <kbd>P</kbd> pauses an animation · <kbd>R</kbd> restarts the clock</div>
+</header>
+
+<section class="scene">
+  <div class="steps">
+    <div id="idea">
+      <div class="kicker">My idea: the crossing-memory pause</div>
+      <h2>What if the timer remembered this crossing?</h2>
+      <p class="lead">It remembers where runners have stopped. There, it counts the wait and <b>takes it back by itself</b>.</p>    </div>
+    <article class="step" data-stop data-slide="1" data-step="title" data-note="Hi, I'm Soumojit. My project is the crossing-memory pause: a run timer that remembers the crossing. My question: at a red light, which way of pausing the timer loses the least time?"></article>
+    <article class="step" data-stop data-slide="1" data-step="problem" data-note="Here I am on a run. The timer tracks my time and my pace: five thirty a kilometre. Then a red light, and I have to stop. The timer doesn't know I have stopped, so the wait gets added too, and my average drops to five forty-two though I ran no slower."></article>
+    <article class="step" data-stop data-slide="1" data-step="options" data-note="Today we have two ways to deal with this. One is by hand: getting the phone out and tapping takes about seven seconds, and the timer counts them. The other is GPS: the app follows my speed, and from how it changes it works out whether I have stopped. It needs about two readings to notice, fifteen seconds."></article>
+    <article class="step" data-stop data-slide="1" data-step="options3" data-note="There could be a third way: a language model, like an assistant that runs the device and decides for me. No running app does this, so I added it to my test: I asked five models to decide from the recorded GPS speeds. It waits too long: more than twenty seconds."></article>
+    <article class="step" data-stop data-slide="1" data-step="auto" data-note="My idea is not a language model. It is a simple rule: the timer remembers the crossings where a runner has stopped before, and at those it counts the wait and takes it back by itself. That is the crossing-memory pause. Each part exists already: apps pause from GPS, Strava works out moving time after the run, and researchers find traffic lights from GPS tracks. To my knowledge, no run timer puts them together."></article>
+  </div>
+
+  <div class="stage" id="stage" data-step="title">
+    <svg viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet" aria-label="A runner approaching a signalized crossing">
+      <defs>
+        <clipPath id="clip"><rect width="1000" height="620"/></clipPath>
+        <pattern id="paving" width="46" height="104" patternUnits="userSpaceOnUse"><rect width="46" height="104" fill="#F4F1EA"/><path d="M0,0V104M0,52H46" stroke="#E6E0D4" stroke-width="1.5"/></pattern>
+        <radialGradient id="glowR"><stop offset="0" stop-color="#FF5A5F" stop-opacity=".6"/><stop offset="1" stop-color="#FF5A5F" stop-opacity="0"/></radialGradient>
+        <radialGradient id="glowG"><stop offset="0" stop-color="#3DD68C" stop-opacity=".65"/><stop offset="1" stop-color="#3DD68C" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g clip-path="url(#clip)">
+      <rect width="1000" height="620" fill="#E9EEF0"/>
+      <rect x="24" y="24" width="470" height="244" rx="18" fill="#DDE3EA"/><rect x="696" y="24" width="280" height="244" rx="18" fill="#DDE3EA"/><rect x="696" y="412" width="280" height="184" rx="18" fill="#DDE3EA"/>
+      <rect x="24" y="412" width="470" height="184" rx="18" fill="#D5E9E0"/>
+      <g id="buildings"></g><g id="trees"></g>
+      <rect x="0" y="288" width="1000" height="104" fill="url(#paving)"/>
+      <path d="M0,288H1000M0,392H1000" stroke="#D9D2C4" stroke-width="2"/>
+      <rect x="520" y="0" width="150" height="620" fill="#3F4654"/>
+      <path d="M520,0V620M670,0V620" stroke="#2C323E" stroke-width="4"/>
+      <path d="M595,0V280M595,400V620" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="18 16"/>
+      <g id="zebra"></g>
+      <path d="M526,282H590M600,398H664" stroke="#fff" stroke-width="5"/>
+      <line x1="20" y1="340" x2="980" y2="340" stroke="#0E7C7B" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round" opacity=".3"/>
+      <g id="cars"></g>
+      <g id="light"><circle id="glow" cx="696" cy="419" r="34" fill="url(#glowR)"/><rect x="676" y="396" width="40" height="86" rx="9" fill="#1B2233"/>
+        <g id="lred" transform="translate(696,420)" fill="currentColor"><circle cx="0" cy="-12" r="4.2"/><rect x="-4.5" y="-6.5" width="9" height="13" rx="2.5"/><rect x="-4.5" y="7" width="3.8" height="10" rx="1.5"/><rect x=".7" y="7" width="3.8" height="10" rx="1.5"/><rect x="-8" y="-6" width="2.6" height="11" rx="1.3"/><rect x="5.4" y="-6" width="2.6" height="11" rx="1.3"/></g>
+        <g id="lgreen" transform="translate(696,460)" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="1.5" cy="-12" r="4.2" fill="currentColor" stroke="none"/><path d="M0,-6V5" stroke-width="6"/><path d="M0,5L-6.5,16M0,5L6.5,16" stroke-width="4"/><path d="M0,-4L-6.5,3M0,-4L6.5,2" stroke-width="3"/></g></g>
+      <g id="pin"><circle class="ring" id="pinring" cx="595" cy="340" r="26"/><line x1="614" y1="324" x2="706" y2="262" stroke="#D9730D" stroke-width="2"/></g>
+      <g class="gps" id="gps"></g>
+      <g id="runner">
+        <ellipse cx="2" cy="2" rx="17" ry="5" fill="#14213D" opacity=".18"/>
+        <path id="armF" class="limb" stroke="#5FAFA9" stroke-width="5.5"/><path id="legF" class="limb" stroke="#5B6472" stroke-width="7"/><path id="shoeF" class="limb" stroke="#B9601A" stroke-width="5.5"/>
+        <path id="torso" class="limb" stroke="#0E7C7B" stroke-width="11"/><circle id="head" r="8.5" fill="#14213D"/>
+        <path id="legN" class="limb" stroke="#14213D" stroke-width="7"/><path id="shoeN" class="limb" stroke="#D9730D" stroke-width="5.5"/>
+        <path id="armN" class="limb" stroke="#0A5F5E" stroke-width="5.5"/><rect id="rphone" width="6" height="11" rx="1.5" fill="#14213D" stroke="#fff" stroke-width="1"/>
+      </g>
+      <text id="bubble" x="0" y="212"></text>
+      <g class="flag" id="flag"><line x1="0" y1="14" x2="0" y2="14"/><rect x="0" y="0" width="10" height="30" rx="7"/><text x="13" y="20"></text></g>
+
+      <g class="card" id="handcard">
+        <rect class="bg" x="30" y="34" width="384" height="230" rx="14"/>
+        <g id="phone">
+          <rect x="0" y="0" width="100" height="200" rx="17" fill="#14213D"/><rect x="38" y="5" width="24" height="4" rx="2" fill="#3A4766"/>
+          <g id="phlock"><rect x="7" y="13" width="86" height="174" rx="10" fill="#1E2A47"/><text x="50" y="58" text-anchor="middle" style="font-size:19px;font-weight:bold;fill:#C9D4EA">7:42</text>
+            <rect x="38" y="96" width="24" height="20" rx="4" fill="#9FB0D0"/><path d="M43,96v-7a7,7 0 0 1 14,0v7" fill="none" stroke="#9FB0D0" stroke-width="3.5"/>
+            <text x="50" y="140" text-anchor="middle" style="font-size:9.5px;fill:#9FB0D0">tap to unlock</text></g>
+          <g id="phapp"><rect x="7" y="13" width="86" height="174" rx="10" fill="#fff"/>
+            <rect id="phpill" x="17" y="26" width="66" height="16" rx="8"/><text id="phstatus" x="50" y="37.5" text-anchor="middle" style="font-size:8px;font-weight:bold;fill:#fff;letter-spacing:.06em"></text>
+            <text id="phclock" x="50" y="80" text-anchor="middle" style="font-size:25px;font-weight:bold;fill:#14213D"></text>
+            <text id="phpace" x="50" y="98" text-anchor="middle" style="font-size:10px;fill:#5B6472"></text>
+            <circle id="phbtn" cx="50" cy="146" r="25"/><g id="phpause" fill="#fff"><rect x="41" y="135" width="7" height="22" rx="2"/><rect x="52" y="135" width="7" height="22" rx="2"/></g>
+            <path id="phplay" d="M43,134 L63,146 L43,158 z" fill="#fff"/></g>
+          <circle id="phripple" r="0" fill="none" stroke="#D9730D" stroke-width="3"/>
+          <circle id="phfinger" r="9.5" fill="#F2C9A5" stroke="#D49A6A" stroke-width="1.5"/>
+        </g>
+        <text class="t" x="170" y="64">Pausing by hand</text>
+        <g id="handrows"></g>
+        <text class="sum" id="handsum1" x="170" y="222"></text>
+        <text class="sum" id="handsum2" x="170" y="246"></text>
+      </g>
+      <g class="card" id="llmcard">
+        <rect class="bg" x="30" y="34" width="384" height="230" rx="14"/>
+        <text class="t" x="52" y="66">Ask a language model</text>
+        <text class="g" x="52" y="88">last three speeds, m/s</text><text class="g" x="300" y="88">its answer</text>
+        <g id="llmrows"></g>
+        <text class="g" x="52" y="246">An example of what it does at a stop.</text>
+      </g>
+      <g class="card" id="memcard">
+        <rect class="bg" x="706" y="40" width="260" height="222" rx="14"/>
+        <text class="t" x="722" y="70">Memory of this crossing</text>
+        <g id="memdots"></g>
+        <circle cx="728" cy="204" r="5.5" fill="#D9730D"/><text class="g" x="738" y="209">stopped</text>
+        <circle cx="800" cy="204" r="5.5" fill="#0E7C7B"/><text class="g" x="810" y="209">ran through</text>
+        <circle cx="896" cy="204" r="5.5" fill="#9AA3B2"/><text class="g" x="906" y="209">slowed</text>
+        <text class="l" x="722" y="232" style="font-weight:bold">Will the runner stop here today?</text>
+        <text class="l" x="722" y="251" style="font-weight:bold;fill:#D9730D">A stop is likely.</text>
+      </g>
+      </g>
+    </svg>
+    <div class="hud">
+      <div class="timer">
+        <div class="pill" id="status">RUNNING</div>
+        <div class="clock" id="clock">10:36</div>
+        <div class="pace" id="pacebox"><b id="pace">5:30</b> /km<br>average pace</div>
+      </div>
+      <div class="lost off" id="lost">
+        <div class="lost-h"><span>Seconds lost at this <span data-f="wait"></span>-second wait</span><b id="lostv">0 s</b></div>
+        <div class="track"><i class="a" id="lostA"></i><i class="b" id="lostB"></i><u id="lostTick"></u></div>
+        <div class="scale"><span>0</span><span>10</span><span>20</span><span>30 s</span></div>
+        <div class="lost-note" id="lostnote"></div>
+      </div>
+    </div>
+    <div id="trio">
+      <div class="kicker">Two ways we have today<span>, and one I tested</span></div>
+      <div class="trow"><div class="ttitle">Pause by hand</div><svg id="mini0" viewBox="0 0 1000 150"></svg></div>
+      <div class="trow"><div class="ttitle">Automatic pause from GPS</div><svg id="mini1" viewBox="0 0 1000 150"></svg></div>
+      <div class="trow"><div class="ttitle">Tested for comparison: a language model decides</div><svg id="mini2" viewBox="0 0 1000 150"></svg></div>
+    </div>
+    <div class="ctl" id="ctl">
+      <button id="ctlPlay" type="button" aria-label="Pause" title="Pause or play (P)">
+        <svg class="ipause" viewBox="0 0 14 14"><rect x="2" y="1" width="3.6" height="12" rx="1" fill="currentColor"/><rect x="8.4" y="1" width="3.6" height="12" rx="1" fill="currentColor"/></svg>
+        <svg class="iplay" viewBox="0 0 14 14"><path d="M3,1 L13,7 L3,13 z" fill="currentColor"/></svg>
+      </button>
+      <button id="ctlRestart" type="button" aria-label="Restart" title="Restart the animation">
+        <svg viewBox="0 0 14 14"><path d="M2.2,7 a4.8,4.8 0 1 0 1.5,-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M1.2,1.2 V4.6 H4.6 z" fill="currentColor"/></svg>
+      </button>
+      <input id="ctlSeek" type="range" min="0" max="200" value="0" aria-label="Position in the animation">
+    </div>
+  </div>
+</section>
+
+<section class="mscene">
+  <div class="msticky" id="model" data-level="1">
+    <div><div class="kicker">How the crossing-memory pause works</div></div>
+    <svg viewBox="0 0 1260 754" role="img" aria-label="The model in three columns. Inputs: the memory record of this crossing and the GPS point from the device. Evidence: is the crossing remembered as a stop, is this reading slow, has the runner moved away. Timer: running, the decision when to pause, paused, the decision when to resume, which repeats at every GPS point, and running again with the wait taken off the total. Every visit goes back into memory.">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5B6472"/></marker>
+      <marker id="arrS" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#14213D"/></marker>
+      <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#D9730D"/></marker></defs>
+    <g data-shift="154"><text class="pk" x="36" y="26" style="fill:#5B6472">INPUTS</text><text class="pk" x="466" y="26" style="fill:#5B6472">EVIDENCE</text><text class="pk" x="856" y="26" style="fill:#5B6472">TIMER</text></g>
+
+    <g class="pg" data-oy="200"><rect class="pbox prior" x="36" y="46" width="370" height="94" rx="14"/>
+      <text class="pk" x="56" y="74" style="fill:#D9730D">MEMORY · SAVED CROSSINGS</text><text class="pt" x="56" y="102">Where runners have stopped</text>
+      <text class="ps lv2" data-at="5" x="56" y="126">each spot, and the lights of its junction</text></g>
+    <g class="pg" data-oy="300"><rect class="pbox prior" x="36" y="178" width="370" height="74" rx="14"/>
+      <text class="pk" x="56" y="206" style="fill:#D9730D">MAP</text><text class="pt" x="56" y="234">OpenStreetMap <tspan class="sym lv3" data-at="5" dy="-5">*</tspan></text></g>
+    <g class="pg" data-oy="400"><rect class="pbox" x="36" y="330" width="370" height="102" rx="14"/>
+      <text class="pk" x="56" y="358">DEVICE</text><text class="pt" x="56" y="386">GPS point</text>
+      <text class="ps lv2" data-at="2" x="56" y="414">position and time</text></g>
+
+    <path class="pa" d="M406,84 H462" data-od="M406,228 H462"/>
+    <path class="pa" d="M406,215 H434 V116 H462" data-od="M406,320 H424 V256 H462"/>
+    <path class="pa" d="M406,366 H436 V293 H462" data-od="M406,424 H436 V337 H462"/>
+    <path class="pa" d="M406,400 H436 V565 H462" data-od="M406,450 H436 V537 H462"/>
+
+    <g class="pg" data-oy="200"><rect class="pbox prior" x="466" y="46" width="330" height="94" rx="14"/>
+      <text class="pk" x="486" y="74" style="fill:#D9730D">FROM MEMORY AND THE MAP</text><text class="pt" x="486" y="102">Is this a saved crossing?</text>
+      <text class="ps lv2" data-at="5" x="486" y="126">the map shows signals within 35 m</text></g>
+    <g class="pg" data-oy="300"><rect class="pbox" x="466" y="256" width="330" height="74" rx="14"/>
+      <text class="pk" x="486" y="284">FROM THE SPEED</text><text class="pt" x="486" y="312">Is this reading slow?</text>
+      <text class="pt lv2" data-at="3" x="676" y="312"><tspan class="var">v</tspan> &lt; <tspan data-f="slow"></tspan> m/s <tspan class="sym lv3" dy="-5">†</tspan> <tspan class="sym lv3">‡</tspan></text></g>
+    <g class="pg" data-oy="500"><rect class="pbox" x="466" y="514" width="330" height="102" rx="14"/>
+      <text class="pk" x="486" y="542">FROM THE POSITION</text><text class="pt" x="486" y="570">Have I moved away?</text>
+      <text class="ps lv2" data-at="6" x="486" y="598">more than <tspan data-f="hold"></tspan> m away</text></g>
+
+    <path class="pa" d="M796,93 H826 V200 H852" data-od="M796,237 H826 V318 H852"/>
+    <path class="pa" d="M796,281 H852" data-od="M796,346 H852"/>
+    <path class="pa" d="M796,306 H838 V539 H852" data-od="M796,362 H838 V518 H852"/>
+    <path class="pa" d="M796,565 H852" data-od="M796,548 H852"/>
+
+    <g class="pg" data-oy="200"><rect x="856" y="46" width="300" height="74" rx="30" fill="#0E7C7B"/>
+      <text class="pk" x="880" y="74" style="fill:#CFEDEA">STATE</text><text class="pt" x="880" y="100" style="fill:#fff">Running</text></g>
+    <path class="pa st" d="M1006,120 V144" data-od="M1006,274 V294"/>
+    <g class="pg" data-oy="300"><rect class="pbox dark" x="856" y="150" width="300" height="198" rx="14"/>
+      <text class="pk" x="876" y="178" style="fill:#9FD8D3">DECISION</text><text class="pt" x="876" y="206" style="fill:#fff">Pause</text>
+      <rect class="lv2" data-at="4" x="866" y="222" width="280" height="40" rx="10" fill="#27365A"/>
+      <text class="ps lv2" data-at="4" text-anchor="middle" x="1006" y="247" style="fill:#fff">saved crossing within <tspan data-f="zone"></tspan> m, low speed</text>
+      <text class="ps lv2" data-at="4" x="1006" y="283" text-anchor="middle" style="fill:#9FD8D3;font-weight:bold">or</text>
+      <rect class="lv2" data-at="4" x="866" y="294" width="280" height="40" rx="10" fill="#27365A"/>
+      <text class="ps lv2" data-at="4" text-anchor="middle" x="1006" y="319" style="fill:#fff">crossing on the map, low speed twice</text></g>
+    <path class="pa st" d="M1006,348 V372" data-od="M1006,374 V394"/>
+    <g class="pg" data-oy="400"><rect x="856" y="378" width="300" height="96" rx="30" fill="#0E7C7B"/>
+      <text class="pk" x="880" y="406" style="fill:#CFEDEA">STATE</text><text class="pt" x="880" y="432" style="fill:#fff">Paused</text>
+      <text class="ps lv2" data-at="5" x="880" y="456" style="fill:#fff">wait since arrival is taken off</text></g>
+    <path class="pa st" d="M1006,474 V498" data-od="M1006,474 V494"/>
+    <g class="pg" data-oy="500"><rect class="pbox dark" x="856" y="504" width="300" height="124" rx="14"/>
+      <text class="pk" x="876" y="532" style="fill:#9FD8D3">DECISION</text><text class="pt" x="876" y="558" style="fill:#fff">Resume</text>
+      <rect class="lv2" data-at="6" x="866" y="574" width="280" height="40" rx="10" fill="#27365A"/>
+      <text class="ps lv2" data-at="6" text-anchor="middle" x="1006" y="599" style="fill:#fff">I have started to move away</text></g>
+    <path class="pa st" d="M1156,566 H1182 V426 H1163" data-od="M1156,537 H1182 V437 H1163"/>
+    <g data-shift="-8"><text class="ps" x="1190" y="500" style="font-weight:bold;fill:#14213D">not yet</text></g>
+    <path class="pa st" d="M1006,628 V652" data-od="M1006,574 V594"/>
+    <g data-shift="-56"><text class="ps" x="1020" y="646" style="font-weight:bold;fill:#14213D">yes</text></g>
+    <g class="pg" data-oy="600"><rect x="856" y="658" width="300" height="74" rx="30" fill="#0E7C7B"/>
+      <text class="pk" x="880" y="686" style="fill:#CFEDEA">STATE</text><text class="pt" x="880" y="712" style="fill:#fff">Running again</text></g>
+
+    <g data-shift="0"><path class="pa" d="M40,520 H84"/><text class="ps" x="98" y="525">data</text>
+      <path class="pa st" d="M40,552 H80"/><text class="ps" x="98" y="557">the timer changes state</text></g>
+    <g class="lv2" data-at="5"><path d="M856,165 H838 V38 H16 V100 H32" fill="none" stroke="#D9730D" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#arrA)"/>
+      <path d="M40,590 H84" fill="none" stroke="#D9730D" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#arrA)"/>
+      <text class="ps" x="98" y="589" style="fill:#D9730D;font-weight:bold">when I stop, the place is saved in</text>
+      <text class="ps" x="98" y="609" style="fill:#D9730D;font-weight:bold">memory if the map shows a crossing</text></g>
+  </svg>
+    <div class="legend">
+      <p class="lv2" data-at="3"><b>Variables.</b> <i>v</i>: speed between the last two GPS points.</p>
+      <div class="lv3" data-at="3"><p><b>Sources.</b></p>
+      <ul>
+        <li class="lv3" data-at="5"><span class="sym">*</span> Signalized crossings: OpenStreetMap contributors, crossing tags.</li>
+        <li><span class="sym">†</span> A comfortable walk is 1.3 to 1.5 m/s: Bohannon, “Comfortable and maximum walking speed of adults aged 20–79 years”, <i>Age and Ageing</i>, 1997.</li>
+        <li><span class="sym">‡</span> People change from walking to running near 2 m/s: Hreljac, “Preferred and energetically optimal gait transition speeds in human locomotion”, <i>Medicine and Science in Sports and Exercise</i>, 1993.</li>
+      </ul></div>
+    </div>
+  </div>
+  <div class="msteps">
+    <div data-stop data-slide="2" data-level="1" data-note="Here is how my timer works. On the left is what comes in: the crossings saved in memory, the map, and the GPS point from the device. In the middle is what they tell the timer: is this a saved crossing, is this reading slow, have I moved away. On the right is the timer itself. It is running. Memory and a slow reading decide when to pause. While it is paused it keeps checking every GPS point, and only when I have moved away does it run again, with the wait taken off the total."></div>
+    <div data-stop data-slide="2" data-level="2" data-note="First, the device. It gives a GPS point: a position and a time."></div>
+    <div data-stop data-slide="2" data-level="3" data-note="From two points I get the speed. Is this reading slow? Slow means under one metre per second. Below that I am not running; even a walk is faster."></div>
+    <div data-stop data-slide="2" data-level="4" data-note="That goes to the pause decision. It has two cases, and both are at a crossing. If this is a saved crossing within thirty metres and the speed is low, pause. Or, if the map shows a crossing here that is not saved yet, and the speed is low at two points in a row, pause. Anywhere else the timer keeps running, and nothing is taken off."></div>
+    <div data-stop data-slide="2" data-level="5" data-note="Now the timer is paused, and the wait is taken off from the moment I arrived, so the seconds it took to decide are not counted. The place where I stopped goes to memory: OpenStreetMap is asked whether there are signals within thirty-five metres, and if so the crossing is saved, together with the lights of that junction, ready for next time."></div>
+    <div data-stop data-slide="2" data-level="6" data-note="To resume, it checks from the position whether I have moved away, more than twelve metres. If not yet, the timer stays paused. Once I have, the timer is running again."></div>
+  </div>
+</section>
+
+<section class="rscene">
+  <div class="rsticky" id="result" data-state="method">
+    <div class="beat wide">
+  <div class="txt">
+   <div class="say m">
+    <div class="kicker">How I tested it</div>
+    <h2 class="reveal">Every way of pausing, replayed on the same recorded stops.</h2>
+    <p class="sub reveal" style="--d:150"><b>What I measure:</b> how many seconds of the wait are still counted when I stop, and the share of stops missed and of run-throughs paused by mistake.</p>
+   </div>
+   <div class="say a">
+    <div class="kicker">The answer</div>
+    <h2 class="reveal">At a saved crossing, my timer loses the least at a typical red light: <span data-f="t_armed"></span> s, against <span data-f="hand2"></span> s by hand, <span data-f="t_gps"></span> s for a GPS pause and <span data-f="llm_avg"></span> s on average for the language models.</h2>
+    <p class="sub reveal" style="--d:150"><b>Why:</b> it knows the crossing, so it starts counting when I arrive and takes the whole wait back. My hand or a GPS pause only reacts after I have already stopped. It still misses <span data-f="e_mine_rate"></span> of stops. This is with crossings shared between runners. With only my own, the first stop at a crossing is not helped: a typical stop leaves <span data-f="own_typical"></span> s, and a back-dated GPS pause leaves less over all stops.</p>
+   </div>
+  </div>
+  <div class="fig"><div class="duo">
+    <div><div class="ptitle">Seconds of the wait still counted, per stop</div><div id="figloss"></div></div>
+    <div><div class="ptitle">Stops missed, and run-throughs paused by mistake</div><div id="figwrong"></div></div>
+  </div>
+  <div class="legend">
+    <p><b>Data.</b> <span data-f="n_visits"></span> crossing visits from public Endomondo runs, <span data-f="n_stops"></span> of them stops. Pausing by hand is an estimate from a keystroke-level model and Fitts' law. The five language models were tested on every visit, without memory.</p>
+    <p><b>Errors.</b> Pausing by hand is not in the right-hand chart: its mistakes were not measured.</p>
+  </div></div>
+    </div>
+    <div class="cover">
+  <div class="kicker">The crossing-memory pause · a run timer that remembers the crossing</div>
+  <h1 class="pop" style="--d:150">Thank you. Questions?</h1>
+  <p class="who" id="who2"></p>
+    </div>
+  </div>
+  <div class="rsteps">
+    <div data-stop data-slide="3" data-state="method" data-note="How did I test it? I took public Endomondo runs and found every visit to a signalized crossing: about fourteen and a half thousand visits, seven hundred and seventy of them stops. Then I replayed every way of pausing on those same stops. Only one thing changes: the way of pausing. I measure three things: the seconds of the wait still counted, the stops missed, and the run-throughs paused by mistake. Pausing by hand I estimated with the keystroke-level model and Fitts' law."></div>
+    <div data-stop data-slide="3" data-state="charts" data-note="Here is what I found. On the left, the seconds of the wait still counted: left running, the timer keeps all twenty-four seconds of a typical stop; the five language models keep twelve to twenty-four; a GPS pause keeps fifteen, pausing by hand seven, a GPS pause that takes the wait back three, and my timer zero. On the right, the mistakes: my timer misses seven percent of the stops, and pauses about six percent of run-throughs by mistake; a GPS pause is wrong on about eight percent. Mistakes when pausing by hand were not measured."></div>
+    <div data-stop data-slide="3" data-state="result" data-note="So, the answer: at a crossing it has saved, my timer loses the least at a typical red light. Zero seconds, against seven by hand, fifteen for a GPS pause, and twenty on average for the language models. Why: it knows the crossing, so it starts counting the moment I arrive and takes the whole wait back, where my hand or a GPS pause only reacts after I have already stopped. It still misses about one stop in fourteen. One limit: this is with crossings shared between runners. My app keeps only my own, so the first stop at a crossing is not helped. Then a typical stop leaves three seconds, and over all stops a GPS pause that takes the wait back leaves less on the clock, though it pauses more by mistake."></div>
+    <div data-stop data-slide="3" data-state="thanks" data-note="Thank you. Questions?"></div>
+  </div>
+</section>
+
+<script>
+const DATA = {"author": "Soumojit Dalui", "strava": {"notice_s": 5, "lost_s": 7, "stop_s": 20}, "hand": {"initial": 5.32, "tap": 0.188, "mental": 1.35, "one": 7.05, "total": 7.05}, "lost": {"none": 30.3, "gps": 21.0, "hand": 7.05, "armed": 3.4, "quick": 4.9}, "own_typical": 3.0, "typical": {"stop": 24.0, "gps": 15.0, "armed": 0.0, "quick": 3.0}, "llm": {"lost": 21.5, "lost_memory": 19.0, "stops": 770}, "model": {"min_history": 1, "slow_mps": 1.0, "zone_m": 30, "hold_m": 12, "save_s": 11.6, "cost_s": 0.48}, "wrong": {"gps": 0.07869229505503532, "mine": 0.057581731559060295, "llm": 0.008542796122884836, "passes": 12174}, "llm_mean": 27.1, "test": {"t": 14.94, "df": 102}, "box": {"none": {"p5": 12.0, "q1": 16.0, "median": 24.0, "q3": 38.0, "p95": 70.0, "mean": 30.3}, "gps": {"p5": 4.0, "q1": 10.0, "median": 15.0, "q3": 26.0, "p95": 55.1, "mean": 21.0}, "mine": {"p5": 0.0, "q1": 0.0, "median": 0.0, "q3": 0.0, "p95": 17.0, "mean": 3.4}, "quick": {"p5": 0.0, "q1": 1.0, "median": 3.0, "q3": 6.0, "p95": 13.0, "mean": 4.9}, "hand": {"q1": 5.71, "median": 7.05, "q3": 9.24, "mean": 7.05}}, "llms": [{"name": "Gemma 3 27B", "mean": 27.1, "wrong": 0.008542796122884836, "caught": 187, "stops": 770, "p5": 12.0, "q1": 15.0, "median": 21.5, "q3": 33.0, "p95": 60.0}, {"name": "Llama 3.1 8B", "mean": 30.3, "wrong": 0.0, "caught": 0, "stops": 770, "p5": 12.0, "q1": 16.0, "median": 24.0, "q3": 38.0, "p95": 70.0}, {"name": "Qwen 2.5 14B", "mean": 17.2, "wrong": 0.2517660588138656, "caught": 760, "stops": 770, "p5": 0.0, "q1": 6.0, "median": 12.0, "q3": 23.0, "p95": 50.0}, {"name": "Phi-4 14B", "mean": 24.0, "wrong": 0.041399704287826515, "caught": 474, "stops": 770, "p5": 7.0, "q1": 13.0, "median": 18.0, "q3": 29.0, "p95": 58.1}, {"name": "Mistral Small 24B", "mean": 30.3, "wrong": 0.0, "caught": 0, "stops": 770, "p5": 12.0, "q1": 16.0, "median": 24.0, "q3": 38.0, "p95": 70.0}], "errors": [{"missed": 770, "stops": 770, "wrong": 0, "passes": 12174}, {"missed": 583, "stops": 770, "wrong": 104, "passes": 12174}, {"missed": 770, "stops": 770, "wrong": 0, "passes": 12174}, {"missed": 10, "stops": 770, "wrong": 3065, "passes": 12174}, {"missed": 296, "stops": 770, "wrong": 504, "passes": 12174}, {"missed": 770, "stops": 770, "wrong": 0, "passes": 12174}, {"missed": 58, "stops": 770, "wrong": 958, "passes": 12174}, {"missed": null, "wrong": null}, {"missed": 45, "stops": 770, "wrong": 1059, "passes": 12174}, {"missed": 56, "stops": 770, "wrong": 701, "passes": 12174}], "removed": {"quick": 65.8, "mine": 52.5}, "wrong_all": {"quick": 0.0869886643666831, "mine": 0.057581731559060295}, "test_wrong": {"t": 4.31, "df": 223}, "sample": {"stops": 770, "passes": 12174}, "crossing": {"runners": 36, "stopped": 10, "passed": 24}, "counts": {"runs": 97360, "runners": 844, "signalized": 768, "visits": 14659, "stops": 770}, "own_bins": [["0%", 0.038], ["up to 5%", 0.04], ["5 to 10%", 0.077], ["10 to 20%", 0.119], ["20 to 40%", 0.205], ["over 40%", 0.251]], "own_rare": 0.038, "own_often": 0.251, "caught_mem": 0.9025974025974026, "caught_rand": 0.8714285714285714, "arm_stops": 1, "nothing_left": 0.7597402597402597, "map_only": {"mean": 2.2, "wrong": 0.0645638245441104}, "sweep": [[0, 4.9], [0.02, 6.1], [0.04, 6.8], [0.06, 7.7], [0.08, 8.8], [0.1, 9.7], [0.12, 10.3], [0.15, 11.2], [0.2, 12.3], [0.25, 13.5], [0.3, 14.5], [0.4, 15.5], [0.5, 15.8]], "sweep_typical": [[0, 3.0], [0.02, 3.0], [0.04, 4.0], [0.06, 4.0], [0.08, 5.0], [0.1, 5.0], [0.12, 6.0], [0.15, 6.0], [0.2, 7.0], [0.25, 8.0], [0.3, 9.0], [0.4, 12.0], [0.5, 12.0]], "gemma": {"rule": 105, "rule_no_memory": 64, "wrong": [5, 12, 1, 4], "passes": 120, "with_memory": 35, "no_memory": 30, "of": 120}};
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const pct = v => Math.round(100 * v) + "%";
+const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+/* ---------- text filled from the data ---------- */
+const WAIT = Math.round(DATA.typical.stop);
+const F = { wait: WAIT, pace_after: mmss(Math.round((660 + WAIT) / 2)), avg_wait: Math.round(DATA.lost.none), hand1: Math.round(DATA.hand.one), hand2: Math.round(DATA.hand.total), gps: Math.round(DATA.lost.gps),
+  armed: Math.round(DATA.lost.armed), quick: Math.round(DATA.lost.quick), t_stop: Math.round(DATA.typical.stop), t_gps: Math.round(DATA.typical.gps), t_armed: Math.round(DATA.typical.armed), t_quick: Math.round(DATA.typical.quick), zone: DATA.model.zone_m, hold: DATA.model.hold_m, minh: DATA.model.min_history, slow: DATA.model.slow_mps.toFixed(0), be: pct(DATA.model.cost_s / (DATA.model.cost_s + DATA.model.save_s)), llm: Math.round(DATA.llm.lost), llm_range: Math.min(...DATA.llms.map(m => m.median)).toFixed(0) + " to " + Math.max(...DATA.llms.map(m => m.median)).toFixed(0), llm_worst_wrong: pct(Math.max(...DATA.llms.map(m => m.wrong))), llm_mem: DATA.llm.lost_memory, llm_stops: DATA.llm.stops, n_visits: DATA.counts.visits.toLocaleString("en-US"), n_stops: DATA.counts.stops, n_sample: DATA.sample.stops + DATA.sample.passes, s_stops: DATA.sample.stops, s_passes: DATA.sample.passes, t_df: DATA.test.df, t_t: DATA.test.t, st_notice: DATA.strava.notice_s, st_lost: DATA.strava.lost_s, cr_runners: DATA.crossing.runners, cr_stopped: DATA.crossing.stopped,
+  cr_passed: DATA.crossing.passed, arm: DATA.arm_stops, mo_mean: DATA.map_only.mean.toFixed(1), mo_wrong: (100 * DATA.map_only.wrong).toFixed(1) + "%", own_often: pct(DATA.own_often), own_rare: pct(DATA.own_rare), caught_mem: pct(DATA.caught_mem),
+  rem_quick: DATA.removed.quick.toFixed(1), rem_mine: DATA.removed.mine.toFixed(1), w_quick: (100 * DATA.wrong_all.quick).toFixed(1) + "%", w_mine: (100 * DATA.wrong_all.mine).toFixed(1) + "%",
+  tw_df: DATA.test_wrong.df, tw_t: DATA.test_wrong.t,
+  own_typical: Math.round(DATA.own_typical), llm_avg: Math.round(DATA.llms.reduce((a, m) => a + m.median, 0) / DATA.llms.length), zero: pct(DATA.nothing_left), avg_mine: DATA.box.mine.mean.toFixed(1), avg_hand: DATA.box.hand.mean.toFixed(1), w_gps: (100 * DATA.errors[DATA.llms.length + 1].wrong / DATA.errors[DATA.llms.length + 1].passes).toFixed(1) + "%", e_mine_missed: DATA.errors[DATA.errors.length - 1].missed, e_mine_rate: pct(DATA.errors[DATA.errors.length - 1].missed / DATA.sample.stops),
+  e_more_missed: DATA.errors[DATA.errors.length - 1].missed - DATA.errors[DATA.llms.length + 1].missed,
+  e_fewer_wrong: DATA.errors[DATA.llms.length + 1].wrong - DATA.errors[DATA.errors.length - 1].wrong,
+  n_passes: DATA.sample.passes.toLocaleString("en-US"),
+  caught_rand: pct(DATA.caught_rand), rule_caught: DATA.gemma.rule, rule_before: DATA.gemma.rule_no_memory, gem_before: DATA.gemma.no_memory, gem_caught: DATA.gemma.with_memory, gem_of: DATA.gemma.of };
+$$("[data-f]").forEach(e => e.textContent = F[e.dataset.f]);
+$("#who").innerHTML = DATA.author + " <span>· CSE 518, Human-Computer Interaction</span>";
+$("#who2").innerHTML = DATA.author + " <span>· CSE 518</span>";
+
+/* ---------- the street scene ---------- */
+const START = 70, KERB = 492, EXIT = 1060, Y = 340, H = DATA.hand;
+const lerp = (a, b, w) => a + (b - a) * w, ease = p => p * p * (3 - 2 * p);
+[[44, 44, 200, 96], [264, 44, 210, 96], [44, 160, 150, 88], [214, 160, 260, 88], [716, 44, 110, 96], [846, 44, 110, 96], [716, 160, 240, 88], [716, 432, 240, 144]].forEach(([x, y, w, h]) =>
+  $("#buildings").append(el("rect", { x, y, width: w, height: h, rx: 8, fill: "#CBD3DE" }), el("rect", { x: x + 9, y: y + 9, width: w - 18, height: h - 18, rx: 5, fill: "#D8DEE7" }),
+    el("rect", { x: x + w - 36, y: y + 17, width: 16, height: 16, rx: 3, fill: "#BEC8D5" })));
+[[96, 500, 34], [200, 462, 22], [320, 530, 38], [428, 470, 24], [250, 560, 20]].forEach(([cx, cy, r]) =>
+  $("#trees").append(el("circle", { cx, cy, r, fill: "#A9D3C3" }), el("circle", { cx: cx - r * .2, cy: cy - r * .2, r: r * .55, fill: "#BFE0D3" })));
+for (let x = 529; x < 664; x += 18) $("#zebra").append(el("rect", { x, y: 296, width: 10, height: 88, rx: 2, fill: "#fff", opacity: .93 }));
+const CARCOL = ["#6C7A99", "#B9A58A", "#8FA3B0", "#D7DCE3", "#7D8A99", "#A8B4C4"];
+const cars = [[0, 30], [0, 330], [0, 630], [1, 170], [1, 470], [1, 770]].map(([lane, y], i) => {
+  const g = el("g");                                            // drawn nose-up; the other lane is turned round
+  g.append(el("rect", { x: -22, y: -40, width: 44, height: 80, rx: 12, fill: CARCOL[i] }), el("rect", { x: -17, y: -12, width: 34, height: 30, rx: 6, fill: "#fff", opacity: .22 }),
+    el("rect", { x: -18, y: -25, width: 36, height: 12, rx: 4, fill: "#1B2233", opacity: .6 }), el("rect", { x: -16, y: 19, width: 32, height: 8, rx: 3, fill: "#1B2233", opacity: .45 }),
+    el("rect", { x: -19, y: -40, width: 10, height: 5, rx: 2, fill: "#FFE9A8" }), el("rect", { x: 9, y: -40, width: 10, height: 5, rx: 2, fill: "#FFE9A8" }),
+    el("rect", { x: -19, y: 35, width: 10, height: 5, rx: 2, fill: "#E5484D" }), el("rect", { x: 9, y: 35, width: 10, height: 5, rx: 2, fill: "#E5484D" }));
+  $("#cars").append(g); return { lane, y, g };
+});
+const GPS = [[100, 0, "3.1"], [190, 0, "3.0"], [280, 0, "3.1"], [370, 0, "3.0"], [446, 0, "2.1"], [486, -4, "0.3", 1], [497, 6, "", 1], [489, 2, "", 1]];
+const gpsEls = GPS.map(([x, dy, v, low], i) => {
+  const g = el("g", low ? { class: "low" } : {});
+  g.append(el("circle", { cx: x, cy: Y + dy, r: 7 }));
+  if (v) g.append(el("text", { x: x - (low ? 6 : 0), y: Y + (low ? 44 : 28) }, i === 0 || low ? v + " m/s" : v));
+  $("#gps").append(g); return g;
+});
+const ROWS = [["Take the phone out", H.initial], ["Tap to unlock", H.tap], ["Find the pause button", H.mental], ["Tap pause", H.tap]];
+const rowEls = ROWS.map(([label, secs], i) => {
+  const y = 98 + i * 30, r = { dot: el("circle", { cx: 177, cy: y - 5, r: 5.5 }), t: el("text", { class: "hl", x: 192, y }, label), v: el("text", { class: "hs", x: 402, y, "text-anchor": "end" }, secs.toFixed(2) + " s") };
+  $("#handrows").append(r.dot, r.t, r.v); return r;
+});
+const llmRows = [["3.1   3.0   2.1", "RUN"], ["3.0   2.1   0.3", "RUN"], ["2.1   0.3   0.2", "RUN"], ["0.3   0.2   0.1", "PAUSE"]].map(([speeds, answer], i) => {
+  const g = el("g", { opacity: 0 }), y = 122 + i * 30;
+  g.append(el("text", { class: "l", x: 52, y, style: "font-size:16px;letter-spacing:.03em" }, speeds), el("text", { class: "g", x: 252, y }, "→"),
+    el("text", { x: 300, y, style: `font-size:16px;font-weight:bold;fill:${answer === "PAUSE" ? "#D9730D" : "#5B6472"}` }, answer));
+  $("#llmrows").append(g); return g;
+});
+$("#handsum1").textContent = `${H.one.toFixed(0)} s before the pause lands`;
+$("#handsum2").textContent = "the timer counts all of them";
+const kinds = []; { const c = DATA.crossing; for (let i = 0; i < c.runners; i++) kinds.push(i < c.stopped ? "stop" : i < c.stopped + c.passed ? "pass" : "slow"); }
+const order = kinds.map((_, i) => (i * 7) % kinds.length);                 // spread the colours over the grid
+const memDots = kinds.map((_, i) => { const d = el("circle", { class: "mdot", cx: 730 + (i % 9) * 26.5, cy: 96 + Math.floor(i / 9) * 26.5, r: 9.5 }); $("#memdots").append(d); return d; });
+
+const stage = $("#stage"), runner = $("#runner"), bubble = $("#bubble"), flag = $("#flag");
+// The scene keeps its own clock: tau is seconds into the current beat, anim is milliseconds of animation played.
+// Both stop while the scene is paused or the bar is being dragged, so everything on screen freezes together.
+const S = { step: "", last: performance.now(), tau: 0, anim: 0, playing: true, drag: false }, R = { run: 0, phone: 0 };
+const DUR = { problem: 14.5, options: 7.6, options3: 7.6, hand: 10, gps: 10, llm: 11.5, memory: 2.6, auto: 14.5 };    // seconds before each beat replays
+const ctl = $("#ctl"), seek = $("#ctlSeek");
+function setPlaying(on) { S.playing = on; ctl.classList.toggle("paused", !on); $("#ctlPlay").setAttribute("aria-label", on ? "Pause" : "Play"); }
+function placeCtl() {                                         // keep the controls just under whichever graphic this beat shows
+  const row = $("#trio .trow:last-child"), hud = $(".hud", stage);     // layout positions, which ignore the transition in progress
+  const top = (S.step.startsWith("options") ? $("#trio").offsetTop + row.offsetTop + row.offsetHeight : hud.offsetTop + hud.offsetHeight) + 10;
+  ctl.style.top = Math.min(top, stage.clientHeight - ctl.offsetHeight - 4) + "px"; ctl.style.bottom = "auto";
+}
+function setStep(name) { if (S.step === name) return;
+  const more = name === "options3" && S.step === "options", fewer = name === "options" && S.step === "options3";
+  S.step = name; if (!more && !fewer) S.tau = 0;              // adding or removing the third way does not restart the two already running
+  setPlaying(true); stage.dataset.step = name; placeCtl(); setTimeout(placeCtl, 760);
+  $("#titlecard").classList.toggle("off", name !== "title"); $("#idea").classList.toggle("show", name === "auto"); }
+addEventListener("resize", placeCtl);
+// e.detail is 0 when a button is pressed from the keyboard: then it keeps the focus, so it can be pressed again
+$("#ctlPlay").addEventListener("click", e => { setPlaying(!S.playing); if (e.detail) e.currentTarget.blur(); });
+$("#ctlRestart").addEventListener("click", e => { S.tau = 0; setPlaying(true); if (e.detail) e.currentTarget.blur(); });
+seek.addEventListener("pointerdown", () => { S.drag = true; });
+seek.addEventListener("input", () => { S.tau = (DUR[S.step] || 1) * Math.min(seek.value, 199.9) / 200; });
+seek.addEventListener("change", () => { S.drag = false; });
+for (const ev of ["pointerup", "pointercancel"]) seek.addEventListener(ev, () => { S.drag = false; seek.blur(); });
+function setFlag(text, kind) {                                  // a label above the path, pointing at the first slow reading
+  if (!text) { flag.classList.remove("show"); return; }
+  const t = flag.querySelector("text"), r = flag.querySelector("rect"), l = flag.querySelector("line");
+  if (t.textContent !== text) { t.textContent = text; const w = t.getComputedTextLength() + 26; r.setAttribute("width", w);
+    flag.setAttribute("transform", `translate(${452 - w},226)`); l.setAttribute("x1", w - 16); l.setAttribute("y1", 28); l.setAttribute("x2", w + 30); l.setAttribute("y2", 104); }
+  flag.setAttribute("class", "flag show " + (kind || ""));
+}
+function drawRunner(x, moving, phone, now, dt, fade) {          // a side-on figure with a running cycle, a standing pose and a phone pose
+  R.run += ((moving ? 1 : 0) - R.run) * Math.min(1, dt * 9); R.phone += ((phone ? 1 : 0) - R.phone) * Math.min(1, dt * 6);
+  const run = R.run, pw = R.phone, ph = now * .0125, s = Math.sin, c = Math.cos;
+  const lean = .2 * run, bob = -3.2 * Math.abs(s(ph)) * run + .6 * s(now * .003) * (1 - run);
+  const hip = [0, -36 + bob], sh = [hip[0] + 28 * s(lean), hip[1] - 28 * c(lean)];
+  const leg = (p, side) => { const th = lerp(.07 * side, .8 * s(p), run), a = th - lerp(.05, .2 + Math.max(0, c(p)), run);
+    const k = [hip[0] + 18 * s(th), hip[1] + 18 * c(th)], f = [k[0] + 18 * s(a), k[1] + 18 * c(a)];
+    return [`M${hip} L${k} L${f}`, `M${f} l${7 * c(a)},${-7 * s(a)}`]; };
+  const arm = (p, side, near) => { let al = lerp(.12 * side, -.95 * s(p), run), be = lerp(.2, 1.5, run);
+    if (near) { al = lerp(al, .55, pw); be = lerp(be, 2.0, pw); }
+    const e = [sh[0] + 13 * s(al), sh[1] + 13 * c(al)], h = [e[0] + 12 * s(al + be), e[1] + 12 * c(al + be)];
+    return [`M${sh} L${e} L${h}`, h]; };
+  const [ln, sn] = leg(ph, 1), [lf, sf] = leg(ph + Math.PI, -1), [an, hand] = arm(ph, 1, true), [af] = arm(ph + Math.PI, -1, false);
+  $("#legN").setAttribute("d", ln); $("#shoeN").setAttribute("d", sn); $("#legF").setAttribute("d", lf); $("#shoeF").setAttribute("d", sf);
+  $("#armN").setAttribute("d", an); $("#armF").setAttribute("d", af); $("#torso").setAttribute("d", `M${hip} L${sh}`);
+  $("#head").setAttribute("cx", sh[0] + 3 + 1.5 * pw); $("#head").setAttribute("cy", sh[1] - 12 + 1.5 * pw);
+  const rp = $("#rphone"); rp.setAttribute("x", hand[0] - 3); rp.setAttribute("y", hand[1] - 10); rp.setAttribute("opacity", clamp(pw * 2 - .8));
+  runner.setAttribute("transform", `translate(${x},${Y + 8}) scale(1.35)`); runner.setAttribute("opacity", fade);
+}
+function drawPhone(tau) {                                       // the phone in the hand card: out of the pocket, unlock, find the button, pause
+  const secs = H.one * clamp(tau / 3.6), tUnlock = 3.6 * H.initial / H.one, tPause = 3.6 * (H.one - H.tap) / H.one, out = ease(clamp(secs / 3.2));
+  $("#phone").setAttribute("transform", `translate(48,${48 + 26 * (1 - out)})`); $("#phone").setAttribute("opacity", .15 + .85 * out);
+  const unlocked = tau >= tUnlock + .12, paused = tau >= tPause + .12;
+  $("#phlock").setAttribute("opacity", unlocked ? 0 : 1); $("#phapp").setAttribute("opacity", unlocked ? 1 : 0);
+  $("#phpill").setAttribute("fill", paused ? "#14213D" : "#D9730D"); $("#phstatus").textContent = paused ? "PAUSED" : "COUNTING";
+  $("#phclock").textContent = mmss(660 + secs); $("#phpace").textContent = mmss(Math.round((660 + secs) / 2)) + " /km";
+  $("#phbtn").setAttribute("fill", paused ? "#0E7C7B" : "#D9730D"); $("#phpause").setAttribute("opacity", paused ? 0 : 1); $("#phplay").setAttribute("opacity", paused ? 1 : 0);
+  const lock = [50, 104], btn = [50, 146], from = [88, 214];
+  let f = from, show = clamp((secs - 3.6) / .8);
+  if (tau < tUnlock) f = [lerp(from[0], lock[0], ease(clamp((secs - 3.6) / (H.initial - 3.6)))), lerp(from[1], lock[1], ease(clamp((secs - 3.6) / (H.initial - 3.6))))];
+  else { const w = ease(clamp((tau - tUnlock - .1) / (tPause - tUnlock - .1))); f = [lerp(lock[0], btn[0], w) + 13 * Math.sin(w * Math.PI * 3) * (1 - w), lerp(lock[1], btn[1], w)]; }
+  if (tau > tPause + 1.1) show = clamp(1 - (tau - tPause - 1.1) / .5);
+  $("#phfinger").setAttribute("cx", f[0] + 6); $("#phfinger").setAttribute("cy", f[1] + 8); $("#phfinger").setAttribute("opacity", show * .95);
+  const hit = tau >= tPause ? [tPause, btn] : [tUnlock, lock], u = clamp((tau - hit[0]) / .5), rip = $("#phripple");
+  rip.setAttribute("cx", hit[1][0]); rip.setAttribute("cy", hit[1][1]); rip.setAttribute("r", tau >= tUnlock ? 8 + 30 * u : 0); rip.setAttribute("opacity", tau >= tUnlock ? 1 - u : 0);
+  let acc = 0; ROWS.forEach(([, d], i) => { const done = secs >= acc + d - 1e-6, on = !done && secs >= acc; acc += d; const r = rowEls[i];
+    r.dot.setAttribute("fill", done ? "#0E7C7B" : on ? "#D9730D" : "#D8DEE7"); r.t.setAttribute("fill", on || done ? "#14213D" : "#9AA3B2"); r.t.style.fontWeight = on ? "bold" : "normal"; r.v.setAttribute("fill", on || done ? "#14213D" : "#9AA3B2"); });
+  return secs;
+}
+function makeRunner(parent) {                               // an independent copy of the running figure
+  const g = el("g"), P = {}, w = { run: 0, phone: 0 };
+  g.append(el("ellipse", { cx: 2, cy: 2, rx: 17, ry: 5, fill: "#14213D", opacity: .18 }));
+  const limb = (k, stroke, width) => { P[k] = el("path", { class: "limb", stroke, "stroke-width": width }); g.append(P[k]); };
+  limb("armF", "#5FAFA9", 5.5); limb("legF", "#5B6472", 7); limb("shoeF", "#B9601A", 5.5); limb("torso", "#0E7C7B", 11);
+  P.head = el("circle", { r: 8.5, fill: "#14213D" }); g.append(P.head);
+  limb("legN", "#14213D", 7); limb("shoeN", "#D9730D", 5.5); limb("armN", "#0A5F5E", 5.5);
+  P.phone = el("rect", { width: 6, height: 11, rx: 1.5, fill: "#14213D", stroke: "#fff", "stroke-width": 1 }); g.append(P.phone);
+  parent.append(g);
+  return (x, y, moving, phone, now, dt, scale) => {
+    w.run += ((moving ? 1 : 0) - w.run) * Math.min(1, dt * 9); w.phone += ((phone ? 1 : 0) - w.phone) * Math.min(1, dt * 6);
+    const run = w.run, pw = w.phone, ph = now * .0125, sn = Math.sin, cs = Math.cos;
+    const lean = .2 * run, bob = -3.2 * Math.abs(sn(ph)) * run + .6 * sn(now * .003) * (1 - run);
+    const hip = [0, -36 + bob], sh = [hip[0] + 28 * sn(lean), hip[1] - 28 * cs(lean)];
+    const leg = (p, side) => { const th = lerp(.07 * side, .8 * sn(p), run), a = th - lerp(.05, .2 + Math.max(0, cs(p)), run);
+      const k = [hip[0] + 18 * sn(th), hip[1] + 18 * cs(th)], f = [k[0] + 18 * sn(a), k[1] + 18 * cs(a)];
+      return [`M${hip} L${k} L${f}`, `M${f} l${7 * cs(a)},${-7 * sn(a)}`]; };
+    const arm = (p, side, near) => { let al = lerp(.12 * side, -.95 * sn(p), run), be = lerp(.2, 1.5, run);
+      if (near) { al = lerp(al, .55, pw); be = lerp(be, 2.0, pw); }
+      const e = [sh[0] + 13 * sn(al), sh[1] + 13 * cs(al)], h = [e[0] + 12 * sn(al + be), e[1] + 12 * cs(al + be)];
+      return [`M${sh} L${e} L${h}`, h]; };
+    const [ln, s1] = leg(ph, 1), [lf, s2] = leg(ph + Math.PI, -1), [an, hand] = arm(ph, 1, true), [af] = arm(ph + Math.PI, -1, false);
+    P.legN.setAttribute("d", ln); P.shoeN.setAttribute("d", s1); P.legF.setAttribute("d", lf); P.shoeF.setAttribute("d", s2);
+    P.armN.setAttribute("d", an); P.armF.setAttribute("d", af); P.torso.setAttribute("d", `M${hip} L${sh}`);
+    P.head.setAttribute("cx", sh[0] + 3 + 1.5 * pw); P.head.setAttribute("cy", sh[1] - 12 + 1.5 * pw);
+    P.phone.setAttribute("x", hand[0] - 3); P.phone.setAttribute("y", hand[1] - 10); P.phone.setAttribute("opacity", clamp(pw * 2 - .8));
+    g.setAttribute("transform", `translate(${x},${y}) scale(${scale})`);
+  };
+}
+// three small scenes, one per way of pausing today. They only show how each way works; the seconds come later, in the answer.
+const TICK = .6;                                            // one GPS reading every TICK seconds of the animation
+// Where the runner is when each reading is taken. The distance from the reading before it is the speed, 30 px for each m/s,
+// so the circles bunch up as the runner slows. The label sits under its circle unless a third number moves it aside.
+const TRAIL = [[80, "3.1 m/s"], [170, "3.0"], [260, "3.1"], [350, "3.0"], [440, "3.0"], [503, "2.1"], [545, "1.4"], [554, "0.3"], [560, "0.2"]];
+const LABEL_X = { gps: { 6: 538, 7: 566 }, llm: { 6: 532, 7: 556, 8: 580 } };
+const HAND_PATH = [80, 170, 260, 350, 440, 530], HAND_KERB = 560;
+const ASKED = [["3.0  2.1  1.4", "RUN", 7], ["2.1  1.4  0.3", "RUN", 8], ["1.4  0.3  0.2", "PAUSE", 9]];
+const along = (xs, k) => { const i = Math.floor(k), p = [-10].concat(xs); return i >= p.length - 1 ? p[p.length - 1] : lerp(p[i], p[i + 1], k - i); };
+function carShape(colour) {                                  // the same car as in the big scene, drawn nose-up
+  const g = el("g");
+  g.append(el("rect", { x: -22, y: -40, width: 44, height: 80, rx: 12, fill: colour }), el("rect", { x: -17, y: -12, width: 34, height: 30, rx: 6, fill: "#fff", opacity: .22 }),
+    el("rect", { x: -18, y: -25, width: 36, height: 12, rx: 4, fill: "#1B2233", opacity: .6 }), el("rect", { x: -16, y: 19, width: 32, height: 8, rx: 3, fill: "#1B2233", opacity: .45 }),
+    el("rect", { x: -19, y: -40, width: 10, height: 5, rx: 2, fill: "#FFE9A8" }), el("rect", { x: 9, y: -40, width: 10, height: 5, rx: 2, fill: "#FFE9A8" }),
+    el("rect", { x: -19, y: 35, width: 10, height: 5, rx: 2, fill: "#E5484D" }), el("rect", { x: 9, y: 35, width: 10, height: 5, rx: 2, fill: "#E5484D" }));
+  return g;
+}
+const MINIS = ["hand", "gps", "llm"].map((kind, i) => {
+  const s = $("#mini" + i), m = { kind, dots: [] };
+  s.setAttribute("viewBox", "0 0 1000 160");
+  s.append(el("rect", { x: 0, y: 50, width: 696, height: 78, fill: "url(#paving)" }), el("rect", { x: 590, y: 0, width: 96, height: 160, fill: "#3F4654" }));
+  for (let x = 597; x < 682; x += 16) s.append(el("rect", { x, y: 56, width: 8, height: 66, rx: 2, fill: "#fff", opacity: .93 }));
+  s.append(el("line", { x1: 20, y1: 92, x2: 580, y2: 92, stroke: "#0E7C7B", "stroke-width": 3, "stroke-dasharray": "3 9", "stroke-linecap": "round", opacity: .3 }));
+  m.cars = [0, 1].map(lane => { const c = carShape(["#6C7A99", "#B9A58A", "#8FA3B0"][(i + lane) % 3]); s.append(c); return c; });
+  s.append(el("rect", { x: 690, y: 0, width: 310, height: 160, fill: "#fff" }));
+  if (kind !== "hand") TRAIL.slice(0, kind === "gps" ? 8 : 9).forEach(([x, v], k) => {       // the trail of GPS speed readings, left where the runner was
+    const slow = +v.split(" ")[0] < 1, g = el("g", { opacity: 0 }), at = k + 1;
+    g.append(el("circle", { cx: x, cy: 92, r: 7, fill: slow ? "#FBE6D2" : "#fff", stroke: slow ? "#D9730D" : "#0E7C7B", "stroke-width": 3.5 }),
+      el("text", { x: (LABEL_X[kind] || {})[k] || x, y: 150, "text-anchor": "middle", style: `font-size:${k > 5 ? 13.5 : 15}px;fill:${slow ? "#D9730D" : "#5B6472"};font-weight:${slow ? "bold" : "normal"}` }, v));
+    s.append(g); m.dots.push({ g, x, at, v });
+  });
+  m.draw = makeRunner(s);
+  m.pill = el("rect", { y: 8, width: 96, height: 22, rx: 11 }); m.pillText = el("text", { y: 23, "text-anchor": "middle", style: "font-size:12px;font-weight:bold;fill:#fff;letter-spacing:.06em" });
+  s.append(m.pill, m.pillText);
+  if (kind === "hand") {                                       // a small phone: lock screen, unlock, find the button, pause
+    const ph = el("g", { transform: "translate(716,8) scale(.72)" });
+    m.lock = el("g"); m.app = el("g");
+    m.lock.append(el("rect", { x: 7, y: 13, width: 86, height: 174, rx: 10, fill: "#1E2A47" }), el("rect", { x: 38, y: 86, width: 24, height: 20, rx: 4, fill: "#9FB0D0" }),
+      el("path", { d: "M43,86v-7a7,7 0 0 1 14,0v7", fill: "none", stroke: "#9FB0D0", "stroke-width": 3.5 }));
+    m.appPill = el("rect", { x: 17, y: 30, width: 66, height: 18, rx: 9 }); m.appText = el("text", { x: 50, y: 43, "text-anchor": "middle", style: "font-size:9px;font-weight:bold;fill:#fff;letter-spacing:.06em" });
+    m.btn = el("circle", { cx: 50, cy: 132, r: 28 }); m.icoPause = el("g", { fill: "#fff" }); m.icoPause.append(el("rect", { x: 40, y: 120, width: 8, height: 24, rx: 2 }), el("rect", { x: 52, y: 120, width: 8, height: 24, rx: 2 }));
+    m.icoPlay = el("path", { d: "M42,118 L64,132 L42,146 z", fill: "#fff" });
+    m.app.append(el("rect", { x: 7, y: 13, width: 86, height: 174, rx: 10, fill: "#fff", stroke: "#E4E8ED" }), m.appPill, m.appText, m.btn, m.icoPause, m.icoPlay);
+    m.ripple = el("circle", { r: 0, fill: "none", stroke: "#D9730D", "stroke-width": 4 }); m.finger = el("circle", { r: 10, fill: "#F2C9A5", stroke: "#D49A6A", "stroke-width": 1.5 });
+    ph.append(el("rect", { x: 0, y: 0, width: 100, height: 200, rx: 17, fill: "#14213D" }), m.lock, m.app, m.ripple, m.finger); s.append(ph); m.phone = ph;
+    m.steps = [["phone out", 0], ["unlock", H.initial], ["find the button", H.initial + H.tap], ["tap pause", H.one - H.tap]].map(([label, from], k) => {
+      const t = el("text", { x: 812, y: 46 + k * 28, style: "font-size:17px" }, label); s.append(t); return { t, from }; });
+  } else if (kind === "gps") {
+    s.append(el("text", { x: 716, y: 46, style: "font-size:15px;fill:#5B6472" }, "latest GPS speed"));
+    m.value = el("text", { x: 716, y: 96, style: "font-size:40px;font-weight:bold" }); m.caption = el("text", { x: 716, y: 128, style: "font-size:17px" }); s.append(m.value, m.caption);
+  } else {
+    s.append(el("text", { x: 716, y: 36, style: "font-size:15px;fill:#5B6472" }, "last three speeds, and the model's answer"));
+    m.lines = ASKED.map(([speeds, answer, at], k) => { const g = el("g", { opacity: 0 });
+      g.append(el("text", { x: 716, y: 68 + k * 32, style: "font-size:18px;fill:#14213D" }, speeds), el("text", { x: 850, y: 68 + k * 32, style: "font-size:18px;fill:#5B6472" }, "→"),
+        el("text", { x: 884, y: 68 + k * 32, style: `font-size:18px;font-weight:bold;fill:${answer === "PAUSE" ? "#D9730D" : "#5B6472"}` }, answer)); s.append(g); return { g, at }; });
+  }
+  return m;
+});
+function renderTrio(now, dt, tau) {
+  MINIS.forEach((m, i) => {
+    // every row pauses at its own moment, by hand first, then holds until the three start again together
+    const hand = m.kind === "hand", stopAt = (hand ? 6.5 : 7) * TICK, pauseAt = hand ? stopAt + .7 : (m.kind === "gps" ? 8 : 9) * TICK;
+    const k = tau / TICK, arrived = tau >= stopAt, reading = Math.floor(k);     // readings so far
+    // the runner slows into the kerb; in the GPS rows each reading is dropped exactly where the runner is at that moment
+    const x = hand ? (k < 6 ? along(HAND_PATH, k) : lerp(530, HAND_KERB, 1 - Math.pow(1 - clamp((k - 6) / .5), 2))) : along(TRAIL.slice(0, m.kind === "gps" ? 8 : 9).map(d => d[0]), k);
+    const w = H.one * clamp((tau - stopAt) / .7);              // by hand: the 7 seconds of handling, played quickly
+    const paused = hand ? arrived && w >= H.one : tau >= pauseAt;
+    m.draw(x, 124, !arrived, m.kind === "hand" && arrived, now, dt, 1.0);
+    m.cars.forEach((c, lane) => c.setAttribute("transform", `translate(${lane ? 662 : 614},${lane ? 200 - ((now * .14 + i * 60) % 280) : ((now * .14 + i * 80) % 280) - 50}) scale(.6) rotate(${lane ? 0 : 180})`));
+    const px = Math.max(x, 54);                               // keep the label inside the row while the runner enters
+    m.pill.setAttribute("x", px - 48); m.pill.setAttribute("fill", !arrived ? "#0E7C7B" : paused ? "#14213D" : "#D9730D"); m.pillText.setAttribute("x", px);
+    m.pillText.textContent = !arrived ? "RUNNING" : paused ? "PAUSED" : "COUNTING";
+    m.dots.forEach(d => d.g.setAttribute("opacity", reading >= d.at ? 1 : 0));
+    if (m.kind === "hand") {
+      const out = ease(clamp(w / 3.2)), unlocked = w >= H.initial + .1, tUn = H.initial, tPa = H.one - H.tap;
+      m.phone.setAttribute("opacity", arrived ? .2 + .8 * out : .2); m.lock.setAttribute("opacity", unlocked ? 0 : 1); m.app.setAttribute("opacity", unlocked ? 1 : 0);
+      m.appPill.setAttribute("fill", paused ? "#14213D" : "#D9730D"); m.appText.textContent = paused ? "PAUSED" : "COUNTING";
+      m.btn.setAttribute("fill", paused ? "#0E7C7B" : "#D9730D"); m.icoPause.setAttribute("opacity", paused ? 0 : 1); m.icoPlay.setAttribute("opacity", paused ? 1 : 0);
+      const lock = [50, 100], btn = [50, 132]; let f = [86, 210];
+      if (w < tUn) { const k = ease(clamp((w - 3.4) / (tUn - 3.4))); f = [lerp(86, lock[0], k), lerp(210, lock[1], k)]; }
+      else { const k = ease(clamp((w - tUn) / (tPa - tUn))); f = [lerp(lock[0], btn[0], k) + 12 * Math.sin(k * Math.PI * 3) * (1 - k), lerp(lock[1], btn[1], k)]; }
+      const since = tau - stopAt - .7;                         // seconds since the pause landed
+      m.finger.setAttribute("cx", f[0] + 6); m.finger.setAttribute("cy", f[1] + 8); m.finger.setAttribute("opacity", arrived && w > 3.4 && since < .8 ? .95 : 0);
+      const u = clamp(since / .5);
+      m.ripple.setAttribute("cx", btn[0]); m.ripple.setAttribute("cy", btn[1]); m.ripple.setAttribute("r", paused ? 8 + 30 * u : 0); m.ripple.setAttribute("opacity", paused ? 1 - u : 0);
+      m.steps.forEach((st, k) => { const next = m.steps[k + 1], done = next ? w >= next.from : paused, on = arrived && !done && w >= st.from;
+        st.t.style.fill = on ? "#D9730D" : done ? "#14213D" : "#9AA3B2"; st.t.style.fontWeight = on ? "bold" : "normal"; });
+    } else if (m.kind === "gps") {
+      const seen = m.dots.filter(d => reading >= d.at).pop(), v = seen ? +seen.v.split(" ")[0] : null, slow = v !== null && v < 1;
+      m.value.textContent = v === null ? "" : v.toFixed(1) + " m/s"; m.value.style.fill = slow ? "#D9730D" : "#14213D";
+      m.caption.textContent = v === null ? "" : slow ? "slow reading: pause" : v > 2.5 ? "moving" : v > 1.8 ? "slowing down" : "still looks like moving";
+      m.caption.style.fill = slow ? "#D9730D" : "#5B6472";
+    } else m.lines.forEach(l => l.g.setAttribute("opacity", reading >= l.at ? 1 : 0));
+  });
+}
+function frame(now) {
+  const real = Math.max(0, (now - S.last) / 1000), run = S.playing && !S.drag, dt = run ? Math.min(.05, real) : 0; S.last = now;
+  if (run) { S.tau += real; S.anim += real * 1000; }
+  now = S.anim;                                              // from here on, time is the scene's own clock
+  const period = DUR[S.step] || 1; let tau = S.tau;
+  if (!S.drag) seek.value = 200 * (tau % period) / period;
+  if (S.step.startsWith("options")) renderTrio(now, dt, tau % period);
+  const st = { x: KERB, moving: false, phone: false, green: false, clock: 660, dist: 2, status: "RUNNING", pace: "", lost: null, bubble: "", dots: 0, flag: null, fade: 1 };
+  const loop = (period, fade) => { tau %= period; if (fade) st.fade = Math.min(clamp(tau / .35), clamp((period - tau) / .35)); };   // every scene replays
+  if (S.step === "problem") {                               // one continuous scene: run up, stop, and the wait goes into the time
+    loop(DUR.problem, true);
+    const p = clamp(tau / 4.6), f = p < .75 ? p * 1.2 : .9 + .1 * (1 - Math.pow(1 - (p - .75) / .25, 2));
+    st.x = START + (KERB - START) * f; st.moving = p < 1; st.clock = 636 + 24 * f; st.dist = st.clock / 330;
+    if (p >= 1) {
+      const w = WAIT * clamp((tau - 4.6) / 5.2);
+      st.clock = 660 + w; st.dist = 2; st.status = "STILL COUNTING"; st.pace = "warn"; st.bubble = `waiting ${Math.round(w)} s`;
+      st.lost = { a: w, kind: "", note: w >= WAIT ? "The timer does not know I have stopped, so the whole wait goes into my time." : "" };
+    }
+  } else if (S.step === "hand") {
+    loop(10);
+    const secs = drawPhone(tau), q = secs / H.one, r = clamp((tau - 4.8) / 1.4);
+    $("#handsum1").classList.toggle("show", q >= 1); $("#handsum2").classList.toggle("show", r > 0);
+    st.phone = tau > .3; st.clock = 660 + secs; st.status = q >= 1 ? "PAUSED" : "STILL COUNTING"; st.pace = q >= 1 ? "" : "warn";
+    st.bubble = q < .75 ? "getting the phone out…" : q < 1 ? "finding the button…" : "paused by hand";
+    st.lost = { a: secs, kind: "hand", note: q >= 1 ? "The timer counts the 7 s it takes me to pause it." : "" };
+  } else if (S.step === "gps") {
+    loop(10, true);
+    const k = tau / .55;                                   // one reading about every half second of the animation
+    st.dots = Math.min(GPS.length, Math.floor(k) + 1);
+    st.x = k < 4 ? GPS[Math.floor(k)][0] + (GPS[Math.floor(k) + 1][0] - GPS[Math.floor(k)][0]) * (k % 1) : Math.min(KERB, GPS[4][0] + (KERB - GPS[4][0]) * (k - 4) * 2);
+    st.moving = st.x < KERB; st.clock = Math.min(666, 636 + 6 * k); const paused = k >= 5;
+    st.status = paused ? "PAUSED" : k >= 4.5 ? "STILL COUNTING" : "RUNNING"; st.pace = k >= 4.5 && !paused ? "warn" : "";
+    if (paused) { st.flag = ["second reading: it pauses here, already late", ""]; st.bubble = "waiting"; }
+    const g = ease(clamp((tau - 3.4) / 1.8));
+    if (paused) st.lost = { a: DATA.typical.gps * g, kind: "",
+      note: g >= 1 ? `${F.t_gps} s lost at the median stop.` : "" };
+  } else if (S.step === "llm") {                            // the same approach, but the model keeps answering RUN
+    loop(11.5, true);
+    const k = tau / .6, paused = k >= 7;
+    st.dots = Math.min(GPS.length, Math.floor(k) + 1);
+    st.x = k < 4 ? GPS[Math.floor(k)][0] + (GPS[Math.floor(k) + 1][0] - GPS[Math.floor(k)][0]) * (k % 1) : Math.min(KERB, GPS[4][0] + (KERB - GPS[4][0]) * (k - 4) * 2);
+    st.moving = st.x < KERB; st.clock = Math.min(678, 636 + 6 * k);
+    st.status = paused ? "PAUSED" : k >= 4.5 ? "STILL COUNTING" : "RUNNING"; st.pace = k >= 4.5 && !paused ? "warn" : "";
+    llmRows.forEach((r, i) => r.setAttribute("opacity", k >= 4 + i ? 1 : 0));
+    if (k >= 4.5) st.bubble = "waiting";
+    const g = ease(clamp((tau - 4.7) / 1.8));
+    if (paused) st.lost = { a: DATA.llm.lost * g, kind: "", note: g >= 1 ? `${F.llm} s lost at the median stop.` : "" };
+  } else if (S.step === "memory") {
+    const n = Math.floor(clamp(tau / 2.6) * kinds.length);
+    memDots.forEach((d, i) => d.setAttribute("class", "mdot " + (order.indexOf(i) < n ? kinds[order.indexOf(i)] : "")));
+  } else if (S.step === "auto") {
+    loop(DUR.auto, true);
+    memDots.forEach((d, i) => d.setAttribute("class", "mdot " + kinds[order.indexOf(i)]));
+    st.green = tau > 7 && tau < 10.6;
+    if (tau < 3) { st.x = START + (KERB - START) * tau / 3; st.moving = true; st.clock = 636 + 8 * tau; st.dist = st.clock / 330; }
+    else if (tau < 3.6) { st.clock = 660 + 10 * (tau - 3); }
+    else if (tau < 8) { st.clock = 660 + 6 * (1 - ease(clamp((tau - 3.6) / .7))); st.status = "PAUSED"; st.pace = "good"; st.bubble = tau < 7.3 ? "timer paused by itself" : ""; }
+    else { st.clock = 660 + 8 * (tau - 8); st.dist = st.clock / 330; st.pace = "good"; }
+    if (tau >= 7.5) { st.x = Math.min(EXIT, KERB + (tau - 7.5) * 155); st.moving = st.x < EXIT; }
+    st.dots = tau >= 3.6 ? 6 : GPS.slice(0, 5).filter(d => d[0] <= st.x - 4).length;
+    if (tau >= 3.6 && tau < 9.5) st.flag = ["a slow reading confirms it: wait counted from my arrival", "teal"];
+    if (tau >= 3.6) st.lost = { a: DATA.typical.armed * ease(clamp((tau - 4.2) / 1.6)), kind: "auto",
+      note: tau > 5.8 ? `${F.t_armed} s lost at the median stop.` : "" };
+  }
+  // cars move while the runner's light is red, and queue at the stop lines while it is green
+  for (const lane of [0, 1]) {
+    const row = cars.filter(c => c.lane === lane), dir = lane ? -1 : 1, hold = lane ? 444 : 236;
+    const waiting = row.filter(c => dir * (c.y - hold) <= 0).sort((a, b) => dir * (b.y - a.y));
+    row.forEach(c => { let y = c.y + dir * 235 * dt; const q = waiting.indexOf(c);
+      if (st.green && q >= 0) y = dir > 0 ? Math.min(y, hold - 96 * q) : Math.max(y, hold + 96 * q);
+      if (y > 780) y -= 900; if (y < -160) y += 900; c.y = y; c.g.setAttribute("transform", `translate(${lane ? 633 : 557},${y}) rotate(${lane ? 0 : 180})`); });
+  }
+  $("#lred").style.color = st.green ? "#4A2B2F" : "#FF5A5F"; $("#lgreen").style.color = st.green ? "#3DD68C" : "#1F3A2C";   // the runner's signal: wait, or walk
+  $("#glow").setAttribute("fill", st.green ? "url(#glowG)" : "url(#glowR)"); $("#glow").setAttribute("cy", st.green ? 460 : 420);
+  drawRunner(st.x, st.moving, st.phone, now, dt, st.fade);
+  bubble.textContent = st.bubble; bubble.setAttribute("x", clamp(st.x + (S.step === "hand" ? 34 : 0), 110, 890)); bubble.setAttribute("opacity", st.fade);
+  $("#pinring").setAttribute("r", 25 + 5 * Math.sin(now * .004));
+  gpsEls.forEach((g, i) => g.classList.toggle("show", (S.step === "gps" || S.step === "llm" || S.step === "auto") && i < st.dots && st.fade > .5));
+  setFlag(st.flag && st.flag[0], st.flag && st.flag[1]);
+  const status = $("#status"); status.textContent = st.status; status.className = "pill" + (st.status === "PAUSED" ? " paused" : st.status === "RUNNING" ? "" : " warn");
+  $("#clock").textContent = mmss(st.clock); $("#pace").textContent = mmss(Math.round(st.clock / st.dist)); $("#pacebox").className = "pace " + st.pace;
+  const lost = $("#lost");
+  if (st.lost) {
+    const a = st.lost.a, b = st.lost.b || 0;
+    lost.className = "lost " + st.lost.kind; $("#lostA").style.width = 100 * a / 30 + "%"; $("#lostB").style.left = 100 * a / 30 + "%"; $("#lostB").style.width = 100 * b / 30 + "%";
+    $("#lostv").textContent = Math.round(a + b) + " s"; $("#lostnote").textContent = st.lost.note || ""; if (st.lost.tick) $("#lostTick").style.left = 100 * st.lost.tick / 30 + "%";
+  } else lost.className = "lost off";
+}
+// Drive the scene from animation frames, and from a plain timer wherever the browser holds those back.
+let lastRaf = 0;
+(function raf() { lastRaf = performance.now(); frame(lastRaf); requestAnimationFrame(raf); })();
+setInterval(() => { const n = performance.now(); if (n - lastRaf > 120) frame(n); }, 33);
+
+/* ---------- figures ---------- */
+function svg(w, h) { return el("svg", { viewBox: `0 0 ${w} ${h}`, role: "img" }); }
+(function figloss() {                                        // seconds lost per stop as a box plot: every way of pausing, and each language model
+  const rows = [["Leave the timer running", DATA.box.none, "#9AA3B2", 0]].concat(DATA.llms.map(m => ["  " + m.name, m, "#5B6472", 1]),
+    [["Automatic pause from GPS", DATA.box.gps, "#5B6472", 0], ["Pause by hand (estimate)", DATA.box.hand, "#5B6472", 0],
+     ["Back-dated GPS pause", DATA.box.quick, "#5B6472", 0], ["Crossing-memory pause", DATA.box.mine, "#D9730D", 0]]);
+  const W = 880, pitch = 42, GAP = 16, H = 78 + GAP + rows.length * pitch, L = 232, R = 170, top = 70, s = svg(W, H), x = v => L + (W - L - R) * Math.min(v, top) / top;
+  s.append(el("rect", { x: L, y: 4, width: 26, height: 12, rx: 2, fill: "#5B6472", opacity: .3, stroke: "#5B6472" }), el("text", { class: "ax", x: L + 32, y: 15 }, "middle half of the stops"),
+    el("line", { x1: L + 196, x2: L + 196, y1: 2, y2: 18, stroke: "#14213D", "stroke-width": 3 }), el("text", { class: "ax", x: L + 203, y: 15 }, "median"),
+    el("path", { d: `M${L + 270},10 l6,-6 l6,6 l-6,6 z`, fill: "#14213D" }), el("text", { class: "ax", x: L + 288, y: 15 }, "average"),
+    el("line", { x1: L + 356, x2: L + 386, y1: 10, y2: 10, stroke: "#5B6472", "stroke-width": 1.5 }), el("text", { class: "ax", x: L + 392, y: 15 }, "5% to 95% of stops"));
+  for (let v = 0; v <= top; v += 10) s.append(el("line", { x1: x(v), x2: x(v), y1: 28, y2: H - 34, stroke: "#EEF1F4" }), el("text", { class: "ax", x: x(v), y: H - 16, "text-anchor": "middle" }, v));
+  s.append(el("text", { class: "ax", x: W - R + 28, y: H - 16 }, "seconds"));
+  let llmLabel = false;
+  rows.forEach(([name, b, colour, sub], i) => {
+    const y = 34 + i * pitch + (i ? GAP : 0), mid = y + 17, mine = colour === "#D9730D";
+    if (sub && !llmLabel) { llmLabel = true; s.append(el("text", { x: 4, y: mid - 20, style: "font-size:13px;font-weight:bold;fill:#5B6472;letter-spacing:.04em" }, "LANGUAGE MODELS · TESTED")); }
+    s.append(el("text", { x: L - 14, y: mid + 6, "text-anchor": "end", style: `font-size:${sub ? 15.5 : 17}px;font-weight:${mine ? "bold" : "normal"};fill:#14213D` }, name.trim()));
+    if (b.p5 !== undefined) s.append(el("line", { class: "fade", style: `--i:${i}`, x1: x(b.p5), x2: x(b.p95), y1: mid, y2: mid, stroke: colour, "stroke-width": 1.6 }),
+      el("line", { class: "fade", style: `--i:${i}`, x1: x(b.p5), x2: x(b.p5), y1: mid - 6, y2: mid + 6, stroke: colour, "stroke-width": 1.6 }),
+      el("line", { class: "fade", style: `--i:${i}`, x1: x(b.p95), x2: x(b.p95), y1: mid - 6, y2: mid + 6, stroke: colour, "stroke-width": 1.6 }));
+    s.append(el("rect", { class: "hbar", style: `--i:${i}`, x: x(b.q1), y: mid - 13, width: Math.max(2, x(b.q3) - x(b.q1)), height: 26, rx: 3, fill: colour, "fill-opacity": .3, stroke: colour, "stroke-width": 1.5 }),
+      el("line", { class: "fade", style: `--i:${i + 2}`, x1: x(b.median), x2: x(b.median), y1: mid - 16, y2: mid + 16, stroke: mine ? "#D9730D" : "#14213D", "stroke-width": 3.5 }),
+      el("path", { class: "fade", style: `--i:${i + 3}`, d: `M${x(b.mean) - 6},${mid} l6,-6 l6,6 l-6,6 z`, fill: mine ? "#D9730D" : "#14213D" }),
+      el("text", { class: "fade", style: `--i:${i + 3};font-size:19px;font-weight:bold;fill:${mine ? "#D9730D" : "#14213D"}`, x: W - R + 6, y: mid + 2 }, (+b.median).toFixed(b.median % 1 ? 1 : 0) + " s"),
+      el("text", { class: "ax fade", style: `--i:${i + 3}`, x: W - R + 66, y: mid + 2 }, "avg " + (+b.mean).toFixed(1)));
+  });
+  $("#figloss").append(s);
+})();
+(function figerrors() {                                      // both kinds of error as shares, for every way whose mistakes were measured
+  const all = ["Leave running"].concat(DATA.llms.map(m => m.name), ["GPS pause", "By hand (estimate)", "Back-dated GPS", "Crossing memory"]);
+  const rows = DATA.errors.map((e, i) => [all[i], e]).filter(r => r[1].missed !== null);      // pausing by hand has no observed mistakes, so it is not drawn
+  const W = 470, pitch = 42, GAP = 16, H = 78 + GAP + rows.length * pitch, L = 150, R = 62, s = svg(W, H), w = share => (W - L - R) * share;
+  const defs = el("defs"), pat = el("pattern", { id: "hatchE", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+  pat.append(el("rect", { width: 7, height: 7, fill: "#fff" }), el("rect", { width: 3, height: 7, fill: "#14213D" })); defs.append(pat); s.append(defs);
+  s.append(el("rect", { x: L, y: 4, width: 16, height: 12, rx: 2, fill: "#5B6472" }), el("text", { class: "ax", x: L + 22, y: 15 }, "stops missed"),
+    el("rect", { x: L + 118, y: 4, width: 16, height: 12, rx: 2, fill: "url(#hatchE)", stroke: "#14213D" }), el("text", { class: "ax", x: L + 140, y: 15 }, "paused by mistake"));
+  const show = share => (100 * share).toFixed(share && share < .1 ? 1 : 0) + "%";
+  rows.forEach(([name, e], i) => {
+    const y = 34 + i * pitch + (i ? GAP : 0), mine = i === rows.length - 1, colour = mine ? "#D9730D" : "#5B6472";
+    s.append(el("text", { x: L - 10, y: y + 23, "text-anchor": "end", style: `font-size:15.5px;font-weight:${mine ? "bold" : "normal"};fill:#14213D` }, name));
+    // two bars for each way: the share of stops it missed, and under it the share of run-throughs it paused by mistake
+    [[e.missed / e.stops, colour, 3], [e.wrong / e.passes, "url(#hatchE)", 18]].forEach(([share, fill, dy], k) => {
+      s.append(el("rect", { x: L, y: y + dy, width: W - L - R, height: 13, rx: 3, fill: "#F3F5F8" }),
+        el("rect", { class: "hbar", style: `--i:${i + k * .5}`, x: L, y: y + dy, width: w(share), height: 13, rx: 3, fill, stroke: k ? "#14213D" : "none", "stroke-width": k && share ? 1 : 0 }),
+        el("text", { class: "fade", style: `--i:${i + 3};font-size:13.5px;font-weight:bold;fill:${mine ? "#D9730D" : "#14213D"}`, x: L + w(share) + 6, y: y + dy + 11 }, show(share)));
+    });
+  });
+  $("#figwrong").append(s);
+})();
+
+/* ---------- moving through the story ---------- */
+const stops = $$("[data-stop]"), meta = $("#meta"), notes = $("#notes");
+// each detail belongs to a step of the explanation and stays hidden until that step is reached
+function reveal(level) { $$("#model .lv2, #model .lv3").forEach(e => e.classList.toggle("off", level < +(e.closest("[data-at]") || e).dataset.at)); }
+reveal(1);
+/* The model opens as a small outline: every box is only its heading, the rows sit close together and the whole
+   diagram is drawn smaller. When the rules come in, each box grows to its full size and the arrows follow. */
+const MODEL = (() => {
+  const svgEl = $("#model svg"), wrap = el("g", {});
+  [...svgEl.children].filter(c => c.tagName !== "defs").forEach(c => wrap.append(c)); svgEl.append(wrap);
+  const num = /-?\d+(?:\.\d+)?/g, small = 74;                // in the outline every box is just its label and title
+  const boxes = $$("g.pg", wrap).map(g => { const r = $("rect", g); return { r, y: +r.getAttribute("y"), h: +r.getAttribute("height"), texts: [...$$("text", g), ...$$("rect", g).slice(1)], top: +g.dataset.oy }; });
+  const arrows = $$("path[data-od]", wrap).map(a => ({ a, d: a.getAttribute("d"), from: a.dataset.od.match(num).map(Number) }));
+  const riders = $$("[data-shift]", wrap);                    // headings, labels and the key simply move with their neighbours
+  let t = 0, timer = 0;
+  function draw(u) {                                         // u = 0 is the outline, u = 1 the full model
+    t = u;
+    wrap.setAttribute("transform", `translate(630 ${377 - 70 * (1 - u)}) scale(${lerp(.94, 1, u)}) translate(-630 -377)`);
+    boxes.forEach(b => { b.r.setAttribute("y", lerp(b.top, b.y, u)); b.r.setAttribute("height", lerp(small, b.h, u));
+      b.texts.forEach(x => x.setAttribute("transform", `translate(0 ${(b.top - b.y) * (1 - u)})`)); });
+    arrows.forEach(w => { let i = 0; w.a.setAttribute("d", w.d.replace(num, m => lerp(w.from[i++], +m, u))); });
+    riders.forEach(g => g.setAttribute("transform", `translate(0 ${+g.dataset.shift * (1 - u)})`));
+  }
+  function to(goal) {
+    clearInterval(timer); const from = t, t0 = performance.now(); if (from === goal) return;
+    timer = setInterval(() => { const q = clamp((performance.now() - t0) / 900);
+      draw(lerp(from, goal, q < .5 ? 4 * q * q * q : 1 - Math.pow(2 - 2 * q, 3) / 2)); if (q >= 1) clearInterval(timer); }, 16);
+  }
+  draw(0); return { to };
+})();
+(() => {                                                    // both headings get the same room, so the charts do not jump
+  const says = $$("#result .say"), txt = $("#result .txt");
+  const fit = () => { txt.style.minHeight = "0"; let h = 0;
+    says.forEach(s => { s.style.display = "block"; h = Math.max(h, s.offsetHeight); s.style.display = ""; }); txt.style.minHeight = h + "px"; };
+  fit(); addEventListener("resize", fit);
+})();
+let active = -1, started = 0;
+const topOf = e => e.getBoundingClientRect().top + window.scrollY;
+function activate(i) {
+  if (i === active) return; active = i;
+  stops.forEach((s, k) => s.classList.toggle("on", k === i));
+  const s = stops[i]; if (s.dataset.step) setStep(s.dataset.step);
+  $("#titlecard").classList.toggle("off", s.dataset.step !== "title");     // also when a jump skips the steps in between
+  if (s.dataset.level) { $("#model").dataset.level = s.dataset.level; MODEL.to(+s.dataset.level >= 2 ? 1 : 0); reveal(+s.dataset.level); }   // the model fills in stage by stage
+  if (s.dataset.state) $("#result").dataset.state = s.dataset.state;                // the result gives way to the thank-you on the same slide
+  $("#result").classList.toggle("on", !!s.dataset.state);
+  notes.textContent = s.dataset.note || "";
+  $$(".count", s).forEach(c => { const to = DATA.counts[c.dataset.k], t0 = performance.now();
+    (function tick(now) { const p = clamp((now - t0) / 1300), v = Math.round(to * (1 - Math.pow(1 - p, 3))); c.textContent = v.toLocaleString("en-US"); if (p < 1) requestAnimationFrame(tick); })(t0); });
+}
+function onScroll() {
+  const mid = window.scrollY + innerHeight * .38; let best = 0;   // a beat starts once its text is nearly in place
+  stops.forEach((s, i) => { if (topOf(s) <= mid) best = i; });
+  activate(best);
+  $("#progress").style.width = 100 * window.scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight) + "%";
+  if (!started && window.scrollY > 40) started = performance.now();
+}
+function centreProblem() {                                 // the problem beat has no text, so its graphic moves to the middle of the screen
+  const pr = parseFloat(getComputedStyle(stage).paddingRight) || 0;
+  stage.style.setProperty("--solo", (innerWidth / 2 - (stage.offsetLeft + (stage.clientWidth - pr) / 2)) + "px");
+}
+centreProblem(); addEventListener("resize", centreProblem);
+addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+if (/^#\d+$/.test(location.hash)) window.scrollTo(0, topOf(stops[clamp(+location.hash.slice(1) - 1, 0, stops.length - 1)]));   // open at a beat: story.html#7
+onScroll();
+setInterval(() => { meta.textContent = `Slide ${stops[Math.max(active, 0)].dataset.slide} of 3` + (started ? "  ·  " + mmss((performance.now() - started) / 1000) : ""); }, 250);
+const go = i => window.scrollTo({ top: topOf(stops[clamp(i, 0, stops.length - 1)]), behavior: "smooth" });
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.repeat) { if (e.target.id !== "ctlSeek" && (e.key.startsWith("Arrow") || e.key === " ")) e.preventDefault(); return; }
+  const k = e.key;
+  // a focused control keeps its own keys: Space and Enter press the button, the arrows move the bar
+  const own = e.target.id === "ctlSeek" ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"] : e.target.closest && e.target.closest("#ctl") ? [" ", "Enter"] : [];
+  if (own.includes(k)) return;
+  if (["ArrowDown", "PageDown", " ", "ArrowRight", "Enter"].includes(k)) { e.preventDefault(); go(active + 1); }
+  else if (["ArrowUp", "PageUp", "ArrowLeft"].includes(k)) { e.preventDefault(); go(active - 1); }
+  else if (k === "Home") { e.preventDefault(); go(0); } else if (k === "End") { e.preventDefault(); go(stops.length - 1); }
+  else if (k === "n" || k === "N") document.body.classList.toggle("shownotes");
+  else if (k === "p" || k === "P") setPlaying(!S.playing);
+  else if (k === "r" || k === "R") started = performance.now();
+});
+</script>
+</body>
+</html>

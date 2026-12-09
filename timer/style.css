@@ -1,0 +1,264 @@
+/* Crossing-memory pause: the run timer's screen.
+   Three views share one stage. Run: the map, the clock and one button. Demo: replays and a run of my own.
+   Why: what the timer sees, what happened, and its memory. Phone first; from 1000 px the map fills the window
+   with the clock over it and Demo or Why open beside it. */
+:root{
+  --ink:#14213D; --ink2:#34405A; --grey:#566072; --line:#DDE2EA; --panel:#F3F5F8; --paper:#FAFAF9; --white:#fff;
+  --teal:#0E7C7B; --teal-d:#0A6362; --teal-tint:#E3F2F1;
+  --amber:#B45309; --amber-mark:#D9730D; --amber-tint:#FFF4E6; --amber-ink:#7A4A12;
+  --bar:56px; --nav:60px; --ease:cubic-bezier(.16,1,.3,1);
+}
+*{box-sizing:border-box}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;height:100dvh;overflow:hidden;background:var(--paper);color:var(--ink);accent-color:var(--teal);caret-color:var(--teal);
+  font:1rem/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;
+  display:grid;grid-template:minmax(0,1fr) calc(var(--nav) + env(safe-area-inset-bottom)) / minmax(0,1fr)}
+::selection{background:#BFE5E2;color:var(--ink)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+p,dl,dd,ul,ol,h2,h3{margin:0;padding:0}
+ul,ol{list-style:none}
+[hidden]{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------------------------------------------------------------- buttons and fields */
+button,select{font:inherit;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-weight:600;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s}
+button:hover{border-color:var(--teal)}
+button:active{background:#E6EAF0}
+button:disabled{color:#6B7482;background:var(--panel);border-color:var(--line);cursor:not-allowed}
+button.quiet{background:none;border-color:transparent;font-weight:500;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;padding:0 8px}
+button.quiet:hover{border-color:var(--line)}
+button.quiet:disabled{text-decoration:none;color:#6B7482}
+button.go{background:var(--white);border:1.5px solid var(--teal);color:var(--teal-d);font-weight:700}
+button.go.on,button.on{background:var(--teal-tint);border-color:var(--teal)}
+select{min-height:44px;width:100%;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+
+/* ---------------------------------------------------------------- the three views */
+.bar{display:none}
+.views{grid-row:2;display:grid;grid-template-columns:repeat(3,1fr);background:var(--white);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);z-index:1300}
+.views button{min-height:var(--nav);border:0;border-radius:0;background:none;font-weight:500;color:var(--grey)}
+.views button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--teal)}
+main{grid-row:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#C3CAD6 transparent}
+.panel{display:none;padding:18px 18px 36px;background:var(--white)}
+body[data-view=demo] #demo,body[data-view=why] #why{display:block}
+
+/* ---------------------------------------------------------------- the stage: map and clock */
+.stage{position:sticky;top:0;z-index:1200;background:var(--paper)}
+.mapwrap{position:relative;height:30dvh;min-height:190px}
+body[data-view=why] .mapwrap{display:none}
+#map{height:100%;background:var(--panel);z-index:0}
+#track{display:block;width:100%;height:100%;background:var(--panel)}
+body.has-map #track{display:none}
+body:not(.has-map) #map{display:none}
+#track .ran{stroke:var(--teal);stroke-width:2.6;stroke-linecap:round}
+#track .waited{stroke:var(--amber-mark);stroke-width:5;stroke-linecap:round}
+#track .zone{fill:rgba(217,115,13,.10);stroke:var(--amber-mark);stroke-width:1;stroke-dasharray:4 3}
+#track .saved{fill:var(--amber-mark)}
+#track .me{fill:var(--ink);stroke:#fff;stroke-width:2}
+#track .quiet{fill:var(--grey);font-size:11px}
+
+.mapnote{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;max-width:calc(100% - 28px);width:max-content;
+  padding:9px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:.9375rem;font-weight:600;text-align:center;
+  box-shadow:0 6px 18px rgba(20,33,61,.28)}
+#recenter{position:absolute;right:12px;top:12px;z-index:1100;background:var(--white);box-shadow:0 4px 14px rgba(20,33,61,.2)}
+.key{position:absolute;left:12px;top:12px;z-index:1090;background:var(--white);border-radius:12px;font-size:.875rem;
+  box-shadow:0 4px 14px rgba(20,33,61,.18)}
+.key summary{min-height:44px;padding:0 14px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none;border-radius:12px}
+.key summary::-webkit-details-marker{display:none}
+.key ul{padding:2px 14px 12px;display:grid;gap:6px}
+.key li,.graphkey li{display:flex;align-items:center;gap:8px}
+.key i,.graphkey i{flex:none;display:inline-block;width:16px;height:4px;border-radius:2px}
+.k-me{width:12px !important;height:12px !important;border-radius:50% !important;background:var(--ink)}
+.k-ran{background:var(--teal)}
+.k-waited{background:var(--amber-mark);height:6px !important}
+.k-saved{width:12px !important;height:12px !important;border-radius:50% !important;background:var(--amber-mark)}
+.k-signal{width:13px !important;height:13px !important;border-radius:50% !important;border:2.5px solid var(--ink)}
+.k-pin{width:14px !important;height:14px !important;border-radius:50% !important;background:var(--teal);border:2px solid var(--ink)}
+.k-way{height:0 !important;border-radius:0 !important;border-top:3px dotted var(--ink2)}
+.k-off{height:12px !important;background:rgba(217,115,13,.34)}
+.k-place{width:0 !important;height:14px !important;border-radius:0 !important;border-left:2px dotted var(--ink)}
+
+/* the clock, as a strip above Demo and Why on a phone */
+.clock{position:relative;z-index:1100;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;
+  padding:10px 14px;background:var(--white);box-shadow:0 1px 0 var(--line),0 8px 16px rgba(20,33,61,.07);transition:background .25s}
+.status{grid-area:1/1;display:flex;align-items:center;gap:8px}
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--panel);color:var(--grey);font-size:.8125rem;font-weight:700;
+  white-space:nowrap;transition:background .2s,color .2s}
+.pill[data-tone=go]{background:var(--teal);color:#fff}
+.pill[data-tone=wait]{background:var(--amber);color:#fff}
+.pill[data-tone=note]{background:var(--ink);color:#fff}
+.back{padding:3px 9px;border-radius:999px;background:var(--amber);color:#fff;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;
+  animation:back .28s var(--ease)}
+@keyframes back{from{opacity:0;transform:translateY(8px) scale(.86)}}
+.time{grid-area:1/2;font-size:1.875rem;font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.facts{display:none}
+.line{grid-area:2/1/3/4;font-size:.9375rem;font-weight:600;color:var(--ink)}
+.result{grid-area:4/1/5/4;font-size:.9375rem;color:var(--ink2)}
+.result b{color:var(--ink);font-variant-numeric:tabular-nums}
+.actions{grid-area:1/3;display:flex;gap:8px}
+#overrule{grid-area:3/1/4/4;justify-self:start;margin-top:6px;min-height:44px;text-align:left}
+#pause{background:var(--white)}
+.result{display:flex;flex-wrap:wrap;gap:2px 16px}
+.result span{white-space:nowrap}
+#main{position:relative;overflow:hidden;min-height:44px;padding:0 16px;border-radius:12px;border-color:var(--teal);background:var(--teal);color:#fff;font-weight:700}
+#main:hover{background:var(--teal-d)}
+#main.stop{background:var(--ink);border-color:var(--ink)}
+#main.stop:hover{background:#0C1730}
+#main span{position:relative;z-index:1}
+#main::after{content:"";position:absolute;inset:0 100% 0 0;background:rgba(255,255,255,.3)}
+#main.holding::after{inset:0;transition:inset .7s linear}
+body:not([data-view=run]):not([data-live]) .clock #main{display:none}   /* in the strip, the button only ends a run */
+body[data-state=paused] .clock{background:var(--amber-tint)}
+body[data-state=paused] .time{color:var(--amber)}
+body[data-state=ended] .line{min-height:0 !important}
+body[data-state=paused] .facts dt{color:var(--amber-ink)}
+
+/* Run view on a phone: the map fills the screen and the clock is a sheet under it */
+body[data-view=run] main{overflow:hidden;display:flex;flex-direction:column}
+body[data-view=run] .stage{position:static;flex:1;min-height:0;display:flex;flex-direction:column}
+body[data-view=run] .mapwrap{flex:1;height:auto;min-height:150px}
+body[data-view=run] .mapnote{bottom:30px}
+body[data-view=run] .clock,.clock.full{display:block;margin-top:-18px;padding:14px 20px 18px;border-radius:22px 22px 0 0;text-align:center;
+  box-shadow:0 -8px 24px rgba(20,33,61,.14)}
+body[data-view=run] .status{justify-content:center}
+body[data-view=run] .time{font-size:4.5rem;margin:4px 0 2px}
+body[data-view=run] .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 2px}
+.facts div{display:flex;flex-direction:column-reverse}
+.facts dd{font-size:1.25rem;font-weight:700;font-variant-numeric:tabular-nums}
+.facts dt{font-size:.8125rem;color:var(--grey)}
+.facts .off dd{color:var(--amber)}
+body[data-view=run] .line{font-size:1.0625rem;margin-top:10px;min-height:2.9em}
+body[data-view=run] .result,.wide-result{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+body[data-view=run] .result span{white-space:normal;font-size:.8125rem;color:var(--grey)}
+body[data-view=run] .result b{display:block;font-size:1.25rem;color:var(--ink)}
+body[data-view=run] #overrule{display:block;margin:10px auto 0;text-align:center}
+body[data-view=run] .actions{margin-top:12px}
+body[data-view=run] #main{display:block;flex:1;min-height:64px;font-size:1.125rem;border-radius:16px}
+body[data-view=run] #pause{min-height:64px;border-radius:16px;padding:0 20px}
+
+/* ---------------------------------------------------------------- Demo and Why */
+h2{font-size:1.25rem;line-height:1.25;letter-spacing:-.01em}
+h3{margin:28px 0 10px;font-size:1rem}
+h3 small{font-weight:400;color:var(--grey);font-size:.875rem}
+.lead{margin-top:4px;color:var(--grey);font-size:.9375rem}
+.busy{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--amber-tint);color:var(--amber-ink);font-size:.9375rem;font-weight:600}
+.help{margin-top:10px;max-width:65ch;color:var(--grey);font-size:.875rem}
+
+.replays{display:grid;gap:8px}
+.replays button{display:grid;gap:1px;padding:10px 14px;text-align:left}
+.replays b{font-size:1rem}
+.replays span{font-size:.875rem;font-weight:400;color:var(--grey)}
+.replays button:disabled b{color:#6B7482}
+.field{display:grid;gap:6px;font-size:.875rem;color:var(--grey);flex:1;min-width:0}
+.speedrow{display:flex;align-items:end;gap:8px;margin-top:14px}
+.replays em{font-style:normal;font-size:.875rem;font-weight:600;color:var(--teal-d)}
+.replays em:empty{display:none}
+
+.planrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.planrow .go{margin-left:auto}
+.planrow.under{margin-top:4px;gap:0 4px}
+.graphkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin-right:auto;font-size:.8125rem;color:var(--grey)}
+#speedgraph{display:block;width:100%;height:220px;margin-top:10px;border-radius:10px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#speedgraph text{font-size:12px;fill:var(--grey)}
+#speedgraph .inplot{paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+#speedgraph .plot{fill:var(--panel)}
+#speedgraph .after{fill:#E3E7EE}
+#speedgraph .off{fill:rgba(217,115,13,.26)}
+#speedgraph .grid{stroke:#fff;stroke-width:1}
+#speedgraph .slow{stroke:var(--amber-mark);stroke-width:1.2;stroke-dasharray:5 4}
+#speedgraph .slowtext{fill:var(--amber-ink)}
+#speedgraph .place{stroke:var(--ink);stroke-width:1;stroke-dasharray:2 3}
+#speedgraph .place.saved{stroke:var(--amber-mark);stroke-width:1.6}
+#speedgraph .placetext{fill:var(--ink)}
+#speedgraph .placetext.saved{fill:var(--amber-ink);font-weight:700}
+#speedgraph .finish{stroke:var(--grey);stroke-width:1}
+#speedgraph .speed{fill:none;stroke:var(--teal);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#speedgraph .hit{fill:none;stroke:transparent;stroke-width:30;pointer-events:stroke;touch-action:none;cursor:copy}
+#speedgraph .now{stroke:var(--ink);stroke-width:2}
+#speedgraph .handle{fill:#fff;stroke:var(--teal);stroke-width:3;pointer-events:none}
+#speedgraph .handle.held{fill:var(--teal)}
+#speedgraph .handle.locked{stroke:#A9B3C1}
+#speedgraph .ring{fill:none;stroke:var(--ink);stroke-width:2;pointer-events:none}
+#speedgraph .grab{fill:transparent;touch-action:none;cursor:grab}
+#speedgraph .readout{fill:var(--ink);font-size:13px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px}
+
+body[data-state=ended] .seesblock{display:none}
+.sees div{padding:12px 0;border-top:1px solid var(--line)}
+.sees div:first-child{border-top:0;padding-top:0}
+.sees dt{font-size:.875rem;color:var(--grey)}
+.sees dt small{font-size:.8125rem}
+.sees dd{font-size:1rem}
+.sees dd[data-tone=yes]{font-weight:700}
+.sees dd[data-tone=paused]{font-weight:700;color:var(--amber)}
+#log li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:.9375rem}
+#log li:first-child{border-top:0;padding-top:0;font-weight:700}
+#log span{color:var(--grey);font-variant-numeric:tabular-nums;font-weight:400}
+#log:empty::after{content:"Nothing yet. Start a run or play a replay.";color:var(--grey);font-size:.9375rem}
+#memlist li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+#memlist li:first-child{border-top:0;padding-top:0}
+#memlist b{display:block}
+#memlist span{color:var(--grey);font-size:.875rem;font-variant-numeric:tabular-nums}
+#memlist:empty::after{content:"Nothing saved yet. A crossing is saved the first time I stop at its traffic lights.";color:var(--grey);font-size:.9375rem}
+.undo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:6px 6px 6px 12px;border-radius:10px;
+  background:var(--panel);font-size:.9375rem}
+#forget{margin:6px 0 0 -8px}
+.about{margin-top:26px;padding-top:6px;border-top:1px solid var(--line)}
+.about summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.about p{max-width:65ch;margin-bottom:10px;color:var(--grey);font-size:.875rem}
+
+/* ---------------------------------------------------------------- the map library, themed */
+.leaflet-container{font:inherit;background:var(--panel)}
+.leaflet-container img.leaflet-tile{mix-blend-mode:normal;width:257px !important;height:257px !important}   /* tiles overlap by a pixel, so no hairline shows between them */
+.leaflet-container .leaflet-control-attribution{font-size:12px}
+.leaflet-container a{color:var(--teal-d)}
+.leaflet-bar{border:0 !important;box-shadow:0 4px 14px rgba(20,33,61,.2) !important}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px;color:var(--ink)}
+.leaflet-tooltip.took{background:var(--amber);border-color:var(--amber);color:#fff;font-weight:700;font-size:14px;padding:2px 8px;
+  box-shadow:0 2px 6px rgba(20,33,61,.3)}
+.leaflet-tooltip.took::before{border-right-color:var(--amber)}
+.leaflet-tooltip.counts{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600;font-size:13px;padding:2px 8px}
+.leaflet-tooltip.counts::before{border-right-color:var(--ink)}
+.pinbox{display:grid;place-items:center;width:44px;height:44px}
+.pin{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:14px;line-height:26px;text-align:center;
+  border:2px solid #fff;box-shadow:0 2px 6px rgba(20,33,61,.45)}
+.pin.end{background:var(--teal)}
+#map.placing{cursor:crosshair}
+#map.placing::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;z-index:650;pointer-events:none;
+  background:linear-gradient(#14213D,#14213D) center/2px 100% no-repeat,linear-gradient(#14213D,#14213D) center/100% 2px no-repeat}
+
+/* ---------------------------------------------------------------- from 1000 px: map as the window, clock over it, a panel beside */
+@media (min-width:1000px){
+  body{grid-template:var(--bar) minmax(0,1fr) / minmax(0,1fr) auto}
+  .bar{display:flex;align-items:center;grid-area:1/1;padding:0 20px;background:var(--white);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:baseline;gap:12px}
+  .brand strong{font-size:1.0625rem;letter-spacing:-.01em}
+  .brand span{color:var(--grey);font-size:.875rem}
+  .views{grid-area:1/2;display:flex;align-items:center;gap:4px;padding:0 16px;border-top:0;border-bottom:1px solid var(--line)}
+  .views button{min-height:40px;padding:0 18px;border-radius:10px}
+  .views button:hover{background:var(--panel)}
+  .views button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+  main,body[data-view=run] main{grid-area:2/1/3/3;display:grid;grid-template-columns:minmax(0,1fr) 0;overflow:hidden}
+  body[data-view=demo] main,body[data-view=why] main{grid-template-columns:minmax(0,1fr) clamp(360px,31vw,440px)}
+  .stage,body[data-view=run] .stage{position:relative;display:block;min-height:0;overflow:hidden}
+  .mapwrap,body[data-view=run] .mapwrap,body[data-view=why] .mapwrap{display:block;position:absolute;inset:0;height:auto;min-height:0}
+  .key{top:auto;bottom:14px;left:16px}
+  .mapnote,body[data-view=run] .mapnote{bottom:18px}
+  .clock,body[data-view=run] .clock{position:absolute;top:16px;left:16px;width:316px;display:block;margin:0;padding:16px 18px 18px;border-radius:18px;text-align:center;
+    box-shadow:0 12px 32px rgba(20,33,61,.2),0 1px 3px rgba(20,33,61,.14)}
+  .status{justify-content:center}
+  .time,body[data-view=run] .time{font-size:4.5rem;margin:4px 0 2px}
+  .facts,body[data-view=run] .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 2px}
+  .line,body[data-view=run] .line{font-size:1.0625rem;margin-top:10px;min-height:2.9em}
+  .result{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .result span{white-space:normal;font-size:.8125rem;color:var(--grey)}
+  .result b{display:block;font-size:1.25rem;color:var(--ink)}
+  #overrule{display:block;margin:10px auto 0;text-align:center}
+  .actions,body[data-view=run] .actions{margin-top:12px}
+  #main,body[data-view=run] #main,body:not([data-view=run]):not([data-live]) .clock #main{display:block;flex:1;min-height:56px;font-size:1.0625rem;border-radius:14px}
+  #pause,body[data-view=run] #pause{min-height:56px;border-radius:14px;padding:0 18px}
+  .panel{padding:22px 24px 44px;border-left:1px solid var(--line);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#C3CAD6 transparent}
+  .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:36px;height:36px;line-height:36px;font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}

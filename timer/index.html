@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<title>Crossing-memory pause: run timer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css?v=15">
+</head>
+<body data-state="ready" data-view="run">
+<h1 class="sr">Crossing-memory pause: a run timer that remembers the crossing</h1>
+<header class="bar" aria-hidden="true">
+  <p class="brand"><strong>Crossing-memory pause</strong><span>A run timer that remembers the crossing</span></p>
+</header>
+<nav class="views" aria-label="Views">
+  <button type="button" data-go="run" aria-pressed="true">Run</button>
+  <button type="button" data-go="demo" aria-pressed="false">Demo</button>
+  <button type="button" data-go="why" aria-pressed="false">Why</button>
+</nav>
+
+<main>
+  <section class="stage" aria-label="The run">
+    <div class="mapwrap">
+      <div id="map" aria-label="Street map with my position, the route, the saved crossings and where the timer paused"></div>
+      <svg id="track" viewBox="0 0 320 180" role="img" aria-label="The route of this run, the saved crossings, and where the timer paused"></svg>
+      <p class="mapnote" id="mapnote" role="status" hidden></p>
+      <button type="button" id="recenter" hidden>Follow me</button>
+      <details class="key">
+        <summary>Map key</summary>
+        <ul>
+          <li><i class="k-me"></i>me</li>
+          <li><i class="k-ran"></i>running</li>
+          <li><i class="k-waited"></i>timer paused</li>
+          <li><i class="k-saved"></i>saved crossing, with its 30 m circle</li>
+          <li><i class="k-signal"></i>traffic lights the map gave</li>
+          <li><i class="k-pin"></i>start and end of my own run</li>
+          <li><i class="k-way"></i>the way my own run takes</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="clock">
+      <p class="status" aria-live="polite"><span class="pill" id="state">Ready</span><span class="back" id="back" hidden></span></p>
+      <p class="time" id="time">0:00</p>
+      <dl class="facts">
+        <div><dt>min / km</dt><dd id="pace">–:––</dd></div>
+        <div><dt>km</dt><dd id="distance">0.00</dd></div>
+        <div class="off"><dt>taken off</dt><dd><span id="off">0</span> s</dd></div>
+      </dl>
+      <p class="line" id="line" role="status"></p>
+      <button type="button" id="overrule" class="go" hidden></button>
+      <p class="result" id="result" hidden></p>
+      <div class="actions">
+        <button type="button" id="main" class="primary"><span id="mainlabel">Start run</span></button>
+        <button type="button" id="pause" hidden>Pause</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="demo" aria-labelledby="demo-h">
+    <h2 id="demo-h">Demo</h2>
+    <p class="lead">Watch the timer decide without going for a run.</p>
+    <p class="busy" id="demobusy" hidden>A GPS run is in progress. End it to play a replay.</p>
+
+    <div class="speedrow">
+      <label class="field" for="speed">Playback speed, for replays and my own run
+        <select id="speed"><option value="1">real time</option><option value="2">2 times faster</option><option value="6" selected>6 times faster</option><option value="12">12 times faster</option></select>
+      </label>
+      <button type="button" id="freeze" disabled>Freeze replay</button>
+    </div>
+
+    <h3>Replays</h3>
+    <div class="replays">
+      <button type="button" data-replay="first"><b>1 · First visit</b><span data-text="The crossing is not saved yet. The timer asks the map.">The crossing is not saved yet. The timer asks the map.</span><em></em></button>
+      <button type="button" data-replay="again"><b>2 · Same crossing, another day</b><span data-text="The wait is counted from my arrival.">The wait is counted from my arrival.</span><em></em></button>
+      <button type="button" data-replay="green"><b>3 · Green light</b><span data-text="I run through. Nothing is taken off.">I run through. Nothing is taken off.</span><em></em></button>
+    </div>
+
+    <h3>My own run <small id="planfacts"></small></h3>
+    <div class="planrow">
+      <button type="button" id="setstart">Set start</button>
+      <button type="button" id="setend">Set end</button>
+      <button type="button" id="playplan" class="go">Play my run</button>
+    </div>
+    <svg id="speedgraph" tabindex="0" role="group" aria-label="My speed over the run, as a line with points. Left and Right choose a point, Up and Down change its speed, Shift with Left or Right moves it in time, Enter adds a point, Delete removes it."></svg>
+    <p class="sr" id="planlive" aria-live="polite"></p>
+    <div class="planrow under">
+      <ul class="graphkey">
+        <li><i class="k-ran"></i>my speed</li>
+        <li><i class="k-off"></i>timer paused</li>
+        <li><i class="k-place"></i>lights or a saved crossing on my way</li>
+      </ul>
+      <button type="button" id="undospeed" class="quiet" disabled>Undo</button>
+      <button type="button" id="resetspeed" class="quiet">Reset line</button>
+    </div>
+    <p class="help">Each point sets my speed from there on. Drag a point up or down; drag it to zero to stand still. Touch the line to add a point, also while the run plays. Tap a point twice to remove it.</p>
+  </section>
+
+  <section class="panel" id="why" aria-labelledby="why-h">
+    <h2 id="why-h">Why the timer did that</h2>
+    <p class="lead">The timer pauses only at a crossing with traffic lights.</p>
+
+    <div class="seesblock">
+    <h3>What the timer sees</h3>
+    <dl class="sees">
+      <div><dt>Is this a saved crossing?</dt><dd id="e-saved">nothing saved yet</dd></div>
+      <div><dt>Is this reading slow? <small>under 1 m/s</small></dt><dd id="e-slow">waiting for a reading</dd></div>
+      <div><dt>Have I moved away? <small>more than 12 m</small></dt><dd id="e-away">–</dd></div>
+      <div><dt>So the timer will</dt><dd id="e-decide">–</dd></div>
+    </dl>
+    </div>
+
+    <h3>What happened</h3>
+    <ol id="log" reversed></ol>
+
+    <h3>Memory <small><span id="memcount">0 saved crossings</span> <span id="memkind">for the demo</span></small></h3>
+    <ul id="memlist"></ul>
+    <p class="undo" id="memundo" hidden></p>
+    <button type="button" id="forget" class="quiet">Forget these crossings</button>
+
+    <details class="about">
+      <summary>What this app sends</summary>
+      <p>A GPS reading is used every 6 seconds. The street map is loaded from OpenStreetMap for the area on screen. When I stop at a place that is not saved, that one position is sent to OpenStreetMap’s Overpass service to ask whether traffic lights are within 35 m.</p>
+      <p>For a run of my own, the start and end I pick are sent to OpenStreetMap’s route service to find the way along the streets, and once I work on that run its route is sent to Overpass to find the traffic lights along it. Nothing of this is sent when the page merely opens. Saved crossings stay in this browser. Map data © OpenStreetMap contributors.</p>
+    </details>
+  </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="engine.js?v=15"></script>
+<script src="demo.js?v=15"></script>
+<script src="plan.js?v=15"></script>
+<script src="visits.js?v=15"></script>
+<script src="app.js?v=15"></script>
+</body>
+</html>
