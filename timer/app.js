@@ -228,7 +228,8 @@
     $("main").scrollTop = 0;
     planLayer(); paint();
     requestAnimationFrame(() => {                             // the map and the graph take their new size
-      if (chart) { chart.invalidateSize(); if (run && !run.done && drawn.last && drawn.follow) { if (run.source === "gps") centre(drawn.last, false); else follow(drawn.last, false); } }
+      if (chart) { chart.invalidateSize(); if (name === "demo" && !liveNow()) Plan.fit();   // the whole of my own run on the map as it is now
+ if (run && !run.done && drawn.last && drawn.follow) { if (run.source === "gps") centre(drawn.last, false); else follow(drawn.last, false); } }
       Plan.redraw();
     });
   }
@@ -560,7 +561,7 @@
       const last = b.querySelector("em"), was = outcomes[b.dataset.replay] || "";
       if (last.textContent !== was) last.textContent = was;
     }
-    $("#playplan").disabled = gps;
+    $("#playplan").disabled = gps || !Plan.ready();        // not while the pins make no run, or the way is still being found
 
     // Why: what the timer sees, and its memory
     if (state === "ended") { for (const id of ["#e-saved", "#e-slow", "#e-away", "#e-decide"]) row(id, "–"); }
@@ -682,7 +683,7 @@
 
   speed = +$("#speed").value;
   setUpMap();
-  Plan.attach({ chart, ask: query => askAny(query), signalled, fit, saved: () => recall("demo"), running: liveNow, hint: text => mapNote("hint", text),
+  Plan.attach({ chart, ask: query => askAny(query), signalled, fit, saved: () => recall("demo"), running: liveNow, changed: () => paint(), hint: text => mapNote("hint", text),
     forgetRun: () => { if (run && run.done) { run = null; $("#log").innerHTML = ""; mapStart(); paint(); } } });
   const first = location.hash.slice(1);
   setView(VIEWS.includes(first) ? first : wide.matches ? "demo" : "run", true);   // a laptop opens on the demo, a phone on the run

@@ -59,7 +59,7 @@ body:not(.has-map) #map{display:none}
 #track .me{fill:var(--ink);stroke:#fff;stroke-width:2}
 #track .quiet{fill:var(--grey);font-size:11px}
 
-.mapnote{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;max-width:calc(100% - 28px);width:max-content;
+.mapnote{pointer-events:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;max-width:calc(100% - 28px);width:max-content;
   padding:9px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:.9375rem;font-weight:600;text-align:center;
   box-shadow:0 6px 18px rgba(20,33,61,.28)}
 #recenter{position:absolute;right:12px;top:12px;z-index:1100;background:var(--white);box-shadow:0 4px 14px rgba(20,33,61,.2)}
@@ -246,6 +246,7 @@ body[data-state=ended] .seesblock{display:none}
   border:2px solid #fff;box-shadow:0 2px 6px rgba(20,33,61,.45)}
 .pin.end{background:var(--teal)}
 #map.placing{cursor:crosshair}
+#map.placing .leaflet-marker-icon,#map.placing .pinbox{pointer-events:none}                   /* while a pin is being put down, the other pin does not catch the tap */
 #map.placing::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;z-index:650;pointer-events:none;
   background:linear-gradient(#14213D,#14213D) center/2px 100% no-repeat,linear-gradient(#14213D,#14213D) center/100% 2px no-repeat}
 

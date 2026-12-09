@@ -59,15 +59,10 @@
     for (let s = 0; s <= plan.length; s += 3) { const d = metres(pointAt(s), p); if (d < best.d) best = { d, s }; }
     return best;
   }
-  function flash(text) {                                     // something about the route went wrong: say it on the map for a moment
-    say(text); app.hint(text);
-    setTimeout(() => { if (!plan.placing) app.hint(null); draw(); }, 4500);
-  }
+  const tell = () => { if (app && app.changed) app.changed(); };   // the app's Play button follows whether there is a way to play
   async function findRoute() {
-    const a = plan.start, b = plan.end, straight = metres(a, b), mine = ++plan.asked, turn = ++plan.routing;
-    if (straight > LONGEST_M) return flash(`That is ${(straight / 1000).toFixed(1)} km apart. Keep a run under ${LONGEST_M / 1000} km here.`);
-    if (straight < 40) return flash("Put the start and the end at least 40 m apart.");
-    say("Finding the way along the streets…");
+    const a = plan.start, b = plan.end, mine = ++plan.asked, turn = ++plan.routing;
+    plan.finding = true; draw(); tell();
     try {
       const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
       const reply = await fetch(`${ROUTER}${a.lon.toFixed(6)},${a.lat.toFixed(6)};${b.lon.toFixed(6)},${b.lat.toFixed(6)}?overview=full&geometries=geojson`, { signal: stop.signal });
@@ -75,8 +70,13 @@
       const line = (await reply.json()).routes[0].geometry.coordinates.map(c => ({ lat: c[1], lon: c[0] }));
       if (mine !== plan.asked || turn !== plan.routing) return;
       if (line.length < 2) throw new Error("no route");
-      setRoute(line, "streets");
-    } catch (e) { if (mine === plan.asked && turn === plan.routing) setRoute([a, b], "straight"); }   // no answer: a straight line
+      // the streets' way begins and ends on a road; my run begins and ends where I put the pins, so it walks to and from the road
+      const full = [a].concat(line.filter((q, k) => (k > 0 || metres(a, q) > 3) && (k < line.length - 1 || metres(b, q) > 3)), [b]);
+      plan.finding = false;
+      setRoute(full, "streets");
+    } catch (e) {                                            // no answer: a straight line
+      if (mine === plan.asked && turn === plan.routing) { plan.finding = false; setRoute([a, b], "straight"); }
+    } finally { if (mine === plan.asked) { plan.finding = false; draw(); tell(); } }
   }
   async function findSignals(online) {                       // the traffic lights along the route, to mark on the graph
     const mine = plan.asked, step = Math.max(15, plan.length / 60), along = [];
@@ -206,7 +206,8 @@
     }
     svg.innerHTML = out;
     const km = (plan.length / 1000).toFixed(2), kind = plan.how === "straight" ? ", straight line: the route service did not answer" : "";
-    if (!plan.saying) $("#planfacts").textContent = `${km} km${kind} · ${clock(T)}${plan.sim.reaches ? "" : ", stops before the end"}`;
+    if (!plan.saying) $("#planfacts").textContent = plan.bad || (plan.finding ? "Finding the way along the streets…"
+      : `${km} km${kind} · ${clock(T)}${plan.sim.reaches ? "" : ", stops before the end"}`);
     const running = app.running();
     for (const id of ["#setstart", "#setend", "#resetspeed"]) $(id).disabled = running || (id !== "#resetspeed" && !app.chart);
     $("#undospeed").disabled = !plan.history.length || busy();
@@ -317,20 +318,26 @@
     root.L.polyline(plan.route.map(p => [p.lat, p.lon]), { color: "#14213D", weight: 4, opacity: 0.45, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(layer);
     pin("start").addTo(layer); pin("end").addTo(layer);
   }
-  function moveEnd(which, at) {                              // a new start or end: taken only if a run can be made of it
-    const far = metres(at, plan[which === "start" ? "end" : "start"]);
-    if (far > LONGEST_M || far < 40) {                       // not usable: the pin goes back, and the route on screen stays the one that plays
-      drawMap();
-      return flash(far < 40 ? "Put the start and the end at least 40 m apart." : `That is ${(far / 1000).toFixed(1)} km apart. Keep a run under ${LONGEST_M / 1000} km here.`);
-    }
+  function judge() {                                         // can a run be made between the two pins as they stand?
+    const far = metres(plan.start, plan.end);
+    return far < 40 ? "The start and the end are too close. Put them at least 40 m apart."
+      : far > LONGEST_M ? `The start and the end are ${(far / 1000).toFixed(1)} km apart. Move one closer: a run here is up to ${LONGEST_M / 1000} km.` : null;
+  }
+  function moveEnd(which, at) {                              // a pin goes where I put it; the way is found once the two make a run
     plan[which] = at;
-    drawMap(); findRoute();
+    plan.bad = judge();
+    if (!plan.bad) return findRoute();
+    plan.asked += 1; plan.finding = false;                   // a lookup under way was for the pins as they were
+    setRoute([plan.start, plan.end], "none", true);          // both pins stay on the map, so the other one can be found and moved
+    tell();
   }
   function fitView() { if (!app.running()) app.fit(plan.route); }
   function place(which) {                                    // choosing where the run starts or ends: the next tap on the map sets it
     plan.placing = which;
     if (app.chart) app.chart.getContainer().classList.toggle("placing", !!which);
-    const how = which ? `Tap the map where my run should ${which === "start" ? "start" : "end"}. On a keyboard: the arrow keys move the map, Enter puts it at the cross. Esc cancels.` : null;
+    const touch = matchMedia("(pointer: coarse)").matches;   // on a phone the hint sits on a small map: only what a finger needs
+    const how = !which ? null : `Tap the map where my run should ${which === "start" ? "start" : "end"}.`
+      + (touch ? "" : " On a keyboard: the arrow keys move the map, Enter puts it at the cross. Esc cancels.");
     app.hint(how);
     draw();
     if (how) say(how);
@@ -367,7 +374,7 @@
     touches($("#speedgraph"));
     root.addEventListener("resize", draw);
     const mine = kept(), road = Demo.road();                 // my last run, or to begin with the road of the replays
-    if (mine) { plan.start = mine.start; plan.end = mine.end; plan.points = mine.points; setRoute(mine.route, mine.how, true); }
+    if (mine) { plan.start = mine.start; plan.end = mine.end; plan.points = mine.points; plan.bad = judge(); setRoute(mine.route, mine.how, true); }
     else { plan.start = road[0]; plan.end = road[road.length - 1]; setRoute(road, "road", true); }
     for (const id of ["#setstart", "#setend", "#playplan", "#speedgraph"]) $(id).addEventListener("pointerdown", wake);
     $("#speedgraph").addEventListener("keydown", wake);
@@ -390,6 +397,7 @@
 
   const look = () => ({ view: plan.view, T: plan.sim.T, reaches: plan.sim.reaches, length: plan.length, how: plan.how,   // for the checks
     points: plan.points.map(p => ({ t: p.t, v: p.v })), places: plan.places.map(p => ({ kind: p.kind, t: p.t })), margins: M });
-  root.CrossingPlan = { attach, runner, progress, clear, refresh, lock, show, look, redraw: draw, ready: () => plan.length >= 30, signals: () => plan.signals,
+  root.CrossingPlan = { attach, runner, progress, clear, refresh, lock, show, look, redraw: draw, fit: fitView,
+    ready: () => !plan.bad && !plan.finding && plan.length >= 30, signals: () => plan.signals,
     covers: p => plan.signalsFromMap && arcOf(p).d <= LOOK_M - NEAR_M };       // every light within reach of this spot on my route is known
 })(typeof self !== "undefined" ? self : this);
