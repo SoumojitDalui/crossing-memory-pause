@@ -1,0 +1,223 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{eso-pic}
+\graphicspath{{figures/}}
+\definecolor{draftred}{HTML}{A74322}
+\settopmatter{printfolios=true}
+\setlength{\tabcolsep}{4pt}
+\AddToShipoutPictureFG{\AtPageUpperLeft{\raisebox{-20pt}{\makebox[\paperwidth]{\color{draftred}\sffamily\bfseries\footnotesize DRAFT: the runner study values are placeholders}}}}
+\begin{document}
+\title{The Crossing-Memory Pause: A Run Timer That Remembers the Crossing}
+\subtitle{Which way of pausing loses the least time at a red light?}
+\author{Soumojit Dalui}
+\affiliation{\department{CSE 518 Human–Computer Interaction}\institution{Stony Brook University}\city{Stony Brook}\state{New York}\country{USA}}
+\begin{teaserfigure}
+  \includegraphics[width=\textwidth]{fig-teaser.png}
+  \caption{The timers read 12:00 on arrival. The displays show their readings when the light turns green, before the walk across. GPS results use rounded medians from replay. ¹The manual pause uses a modeled tap time.}
+  \Description{The timers read 12:00 on arrival. The displays show their readings when the light turns green, before the walk across. GPS results use rounded medians from replay. ¹The manual pause uses a modeled tap time.}
+\end{teaserfigure}
+\begin{abstract}
+A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average run time. This project proposes a timer that remembers the crossings where previous runners have stopped, counts the wait from the moment the runner arrives there, and takes it back out. On recorded runs, at a typical red-light stop of 24 s, a GPS pause leaves 15 s on the clock and pausing by hand an estimated 7 s (keystroke-level model and Fitts’ law). With crossings shared between runners, the crossing-memory pause leaves 0 s at a typical stop and 3.4 s on average. With one runner’s own memory, as the app has it, it is ahead only at crossings already saved. Two parts of the rule were chosen on the same data. In a study with 4 runners at one traffic light the app left 1.8 s of the real wait on the clock, against 10.5 s for Strava, 13.5 s for Nike Run Club and 5.8 s for pausing by hand. \textcolor[HTML]{A74322}{\textbf{[placeholder]}}
+\end{abstract}
+\ccsdesc[500]{Human-centered computing~Ubiquitous and mobile computing systems and tools}
+\ccsdesc[300]{Human-centered computing~Empirical studies in ubiquitous and mobile computing}
+\keywords{run tracking, automatic pause, crossing memory, GPS, keystroke-level model, Fitts' law}
+\maketitle
+
+\section{Introduction and motivation}
+
+A wait at a red light should not count as running, but a run timer counts it. On the recorded runs used here a typical wait is 24 s. Runners deal with this in three ways today: they leave the timer running, pause it by hand, or let the app pause when GPS shows no movement \cite{r5}. Pausing by hand means taking the phone out at every light. A GPS pause only reacts after the runner has stood still for a while, and the seconds before that stay on the clock.
+
+The idea of this project is that runners stop at the same lights, week after week. A timer that remembers the crossings where previous runners have stopped does not have to wait for proof of a stop: it can start counting the moment the runner arrives, and take the whole wait back out if the runner does stop. It is called the crossing-memory pause here, and Figure 2 shows it at work.
+
+The report makes four contributions: the rule, written out so that it can be rebuilt; a web app that runs it on a phone’s GPS; a comparison on 97,360 public runs against a timer left running, a GPS pause, pausing by hand (keystroke-level model and Fitts’ law) and five language models; and a controlled experiment with runners against two running apps.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig-app.png}
+  \caption{The app, paused at a crossing it saved on an earlier visit. The wait is counted from the arrival and taken off the time.}
+  \Description{The app, paused at a crossing it saved on an earlier visit. The wait is counted from the arrival and taken off the time.}
+\end{figure}
+
+\section{Related work}
+
+\textbf{Pausing a run.} Running apps pause from GPS speed \cite{r5}, and Strava also works out a moving time after the run \cite{r14}. Both react to a stop that has already happened. The alternative, pausing by hand, is interaction in motion: Marshall, Dancu and Mueller describe how using a device while moving costs both interaction performance and safe movement \cite{r20}, Seuter and colleagues measured how interacting with a phone, a watch or glasses changes the running movement itself \cite{r21}, and selecting a touchscreen target gets harder even at walking pace \cite{r22,r23}. An automatic pause avoids this by acting on context instead of on input, which Schmidt calls implicit interaction \cite{r24}.
+
+\textbf{Places and stops from GPS.} Learning a person’s places from GPS traces goes back to comMotion and to Ashbrook and Starner \cite{r13,r19}, and Liao, Fox and Kautz tie activity recognition to places \cite{r17}. Li and colleagues define a stay point as a stay within a distance for at least a given time \cite{r25}, which is the form of the stop used in this report. Traffic lights have been recognised from many drivers’ tracks \cite{r15,r16}, and waits at junctions have been measured from the GPS traces of cyclists \cite{r26}. The closest work is CrossTime \cite{r27}, a phone app that detects a pedestrian waiting at a crossing from GPS, the accelerometer and open map data. Its purpose is to measure waits for the city, not to take them off a run’s time. Language models have also been tried as activity recognisers from sensor readings \cite{r6}. To my knowledge no run timer combines a memory of crossings with counting the wait from arrival.
+
+\section{The crossing-memory timer}
+
+\subsection{What the timer reads and keeps}
+
+The timer reads GPS readings, each a position and a time. The speed of a reading is the distance from the reading before it divided by the time between them. A reading is \textbf{slow} when that speed is under 1 m/s, which is slower than a walk \cite{r11,r12}. After a gap in the readings of more than 12 s a low average speed is not enough, and the reading is slow only if the runner is also within 12 m of the last position. The timer keeps one thing between runs, its memory: a list of saved crossings. A saved crossing is the spot where the runner stopped together with the position of every traffic signal of that junction, so that waiting at another corner is still the same crossing. The distance to a crossing is the distance to the nearest of those points.
+
+\subsection{The rule}
+
+The timer pauses only at a crossing with traffic lights. At every reading it does one of these things (Figure 3). The distances and times are the ones in the app’s code.
+
+\par\smallskip\noindent\hangindent=1.4em\hangafter=1 1. \textbf{Arrive.} The first reading within 30 m of a saved crossing starts a count at that reading’s time, whatever the speed. The clock keeps running.\par
+
+\par\smallskip\noindent\hangindent=1.4em\hangafter=1 2. \textbf{Pause.} If a reading is slow while the runner is still within 12 m of the point of arrival, the timer pauses and the whole time since arrival comes off. If the runner has drifted further than that when the slow reading comes, the timer still pauses, counted from the reading before it.\par
+
+\par\smallskip\noindent\hangindent=1.4em\hangafter=1 3. \textbf{Drop.} If the runner moves on without a slow reading, the count is dropped and nothing comes off. This is a green light.\par
+
+\par\smallskip\noindent\hangindent=1.4em\hangafter=1 4. \textbf{Resume.} The pause ends when a reading is more than 12 m from where the count started. The wait taken off runs to the last reading that was still there.\par
+
+\par\smallskip\noindent\hangindent=1.4em\hangafter=1 5. \textbf{A crossing not saved yet.} The second slow reading in a row makes the timer ask the map. If OpenStreetMap \cite{r7} shows a traffic signal within 35 m, the timer pauses, counted back to the first slow reading, and saves the crossing with every signal of the junction (signals within 40 m of each other). If the map shows none, the timer keeps running: a stop to tie a shoe is not taken off. A pause made this way ends at the first reading that is not slow.\par
+
+\subsection{When the timer is wrong}
+
+The runner can overrule the timer with one button. “Not a crossing” puts back the time a pause took off and leaves that place alone until the runner is more than 30 m away. “That was a crossing” takes off a wait the timer let count, and saves the place. Either can be undone within 30 s. This keeps the automation in the runner’s hands, in the way of a mixed-initiative interface \cite{r18}. There is no pause button: the timer alone starts and ends pauses. A saved crossing also fades. The app notes at each visit whether the timer paused, and stops using a crossing while it paused on fewer than 12\% of the last 9 visits, the share below which a crossing takes off more running by mistake than waiting. Fading runs in the app only and was not evaluated.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.74\textwidth]{fig-model.png}
+  \caption{The rule as a diagram: what comes in, what the timer keeps, and what it decides.}
+  \Description{The rule as a diagram: what comes in, what the timer keeps, and what it decides.}
+\end{figure*}
+
+\subsection{The app}
+
+The rule runs as a single web page with no server and no account. One file holds the rule and nothing else; it takes readings and gives back the state of the clock, so the same file runs on the phone and in the tests. A second file counts visits to each crossing, and a third draws the screen. Positions come from the browser’s location service at its highest accuracy. Signals are asked from OpenStreetMap through the Overpass service, with OpenStreetMap’s own server as a fallback. Saved crossings and the last 30 runs stay in the phone’s storage. The screen has three views: Run (the map, the clock and one button), Demo (three ready-made replays and a run the user draws) and Why (what the timer saw at each reading and what it did). A separate link shows only the Run view, for study participants.
+
+\section{Validation}
+
+\subsection{Recorded runs: method}
+
+The first test replays the public Endomondo collection \cite{r1}: 97,360 runs by 844 runners, GPS only, about one point every six seconds. A stop is a stay within 12 m for 12 to 300 s by a runner who was running before and after. A crossing is a place where at least three runs stopped and where OpenStreetMap shows a signal within 35 m: 768 crossings, with 770 stops and 12,174 run-throughs tested. Every way of pausing is replayed on the same visits. Three things are measured: the seconds of the wait still counted (at a typical stop, which is the median, and on average), the stops never paused, and the run-throughs paused by mistake. In the main comparison the timer’s memory is pooled: it holds the crossings where any runner stopped on an earlier day.
+
+Pausing by hand is estimated, not measured, with the keystroke-level model \cite{r9,r10} and Fitts’ law \cite{r2,r3,r4} (Table 1). Five language models (Gemma 3 27B \cite{r8}, Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and Mistral Small 24B) were given the last three GPS speeds at each reading and asked to answer RUN or PAUSE, without memory. To check that the app runs the tested rule, the app’s own rule file was replayed on the same visits: it makes identical pauses on 99.7\% of the visits to saved crossings and on all 108,075 visits of the second benchmark below.
+
+\begin{table}[t]
+  \caption{Keystroke-level estimate of one pause by hand. That much of each wait is counted before the pause lands.}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.445\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.102\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.453\linewidth-2\tabcolsep\relax}}
+    \toprule
+    \textbf{Step} & \textbf{Time} & \textbf{Source} \\
+    \midrule
+    Take the phone out and get it ready (Initial Act) & 5.32 s & Holleis et al. \cite{r10}, median when the user starts the action; quartiles 3.98 and 7.51 s \\
+    Tap to unlock & 0.19 s & Fitts’ law \cite{r2,r3,r4}; the unlock itself is an assumption \\
+    Find the pause button (Mental Act) & 1.35 s & Holleis et al. \cite{r10}, standard value \\
+    Tap pause & 0.19 s & Fitts’ law \cite{r2,r3,r4} \\
+    One pause by hand & 7.05 s & Sum \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Recorded runs: the main comparison}
+
+A plain GPS pause leaves 15 s of a typical stop on the clock (Table 2, Figure 4), more than pausing by hand, because it needs about two readings to notice a stop. The language models leave 12 to 24 s. The crossing-memory pause leaves 0 s at a typical stop and 3.4 s on average; the average is above zero because it never pauses at 56 of the 770 stops.
+
+\begin{table*}[t]
+  \caption{Every way of pausing on the same 770 stops and 12,174 run-throughs.}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.374\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.157\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.177\linewidth-2\tabcolsep\relax}}
+    \toprule
+    \textbf{Way of pausing} & \textbf{Left at a typical stop} & \textbf{Left on average} & \textbf{Stops never paused} & \textbf{Run-throughs paused by mistake} \\
+    \midrule
+    Timer left running & 24 s & 30.3 s & 100\% & 0\% \\
+    Language models (five) & 12 to 24 s & 17.2 to 30.3 s & 1\% to 100\% & 0\% to 25\% \\
+    Plain GPS pause & 15 s & 21.0 s & 7.5\% & 7.9\% \\
+    Pausing by hand (estimate) & 7 s & 7.05 s & not measured & not measured \\
+    Back-dated GPS pause (takes the wait back) & 3 s & 4.9 s & 5.8\% & 8.7\% \\
+    Crossing-memory pause, pooled memory & 0 s & 3.4 s & 7.3\% & 5.8\% \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+A back-dated GPS pause, which takes the wait back after one slow reading and has no memory, leaves 3 s at a typical stop and 4.9 s on average, so much of the gain over a plain pause comes from taking the wait back. What the memory adds is counting from arrival and fewer wrong pauses: 5.8\% of run-throughs against 8.7\%. In paired t-tests across runners the crossing-memory pause leaves fewer seconds than the plain GPS pause (t(102) = 14.94, p < 0.001) and makes fewer wrong pauses than pausing on every slow reading (t(223) = 4.31, p < 0.001).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.90\textwidth]{fig7-main.png}
+  \caption{Left: seconds of the wait still counted at a stop, each language model shown on its own. Right: stops missed and run-throughs paused by mistake.}
+  \Description{Left: seconds of the wait still counted at a stop, each language model shown on its own. Right: stops missed and run-throughs paused by mistake.}
+\end{figure*}
+
+\subsection{Recorded runs: one runner’s own memory, and crossings taken from the map}
+
+The app on one phone has only its own runner’s memory, which starts empty, so the first stop at a crossing is not helped. On the same data with first visits included it leaves 3 s at a typical stop and 11.0 s on average, against 0 s and 3.5 s with pooled memory. A second benchmark takes the crossings from the map instead of from where runs stopped: 4,218 crossings, at 77\% of which no run ever stopped, with 2,931 stops and 88,465 run-throughs (Table 3). Its last column adds the wait left on at stops to the running wrongly taken off.
+
+With pooled memory the timer has the least error. With one runner’s own memory it is level with the back-dated GPS pause and behind the map alone, because it never pauses at 23\% of stops. Later visits are where memory pays: at crossings the runner’s own timer had already saved, it leaves 0 s at a typical stop and 2.0 s on average, against 3 s and 4.2 s for the back-dated GPS pause, with fewer wrong pauses (7.6\% against 8.3\%).
+
+\begin{table*}[t]
+  \caption{Ways of pausing on visits to crossings taken from the map.}
+  \small
+  \begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr 0.366\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.122\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.110\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.122\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.134\linewidth-2\tabcolsep\relax}}
+    \toprule
+    \textbf{Way of pausing} & \textbf{Typical stop} & \textbf{Average} & \textbf{Stops never paused} & \textbf{Wrong pauses} & \textbf{All timing error} \\
+    \midrule
+    Plain GPS pause & 12 s & 17.7 s & 17\% & 3.9\% & 82,700 s \\
+    Back-dated GPS pause & 3 s & 3.8 s & 3\% & 4.4\% & 38,400 s \\
+    Crossing-memory pause, own memory (the app’s rule) & 0 s & 7.5 s & 23\% & 1.8\% & 38,100 s \\
+    Crossing-memory pause, pooled memory & 0 s & 4.4 s & 13\% & 2.4\% & 34,000 s \\
+    Crossing-memory pause, map alone & 0 s & 1.8 s & 3\% & 3.7\% & 35,400 s \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Two parts of the rule came out of this benchmark. A first version never paused at 154 of the 1,562 stops at crossings a runner had already saved, mostly because the runner waited at another corner of the junction (72) or drifted before the slow reading came (54). Saving the whole junction and pausing on a slow reading after a drift bring that down to 38 stops, and the average left from 6.0 to 2.0 s. All results here are for the rule with both. They were chosen on this same data, so the gain is partly fitted to it.
+
+\subsection{A controlled experiment with runners}
+
+\par\smallskip\noindent\fcolorbox{draftred}{white}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small \textcolor[HTML]{A74322}{\textbf{Placeholder values.} The experiment has not been run yet. Every number in this part, and Figure 5, is made up to show the layout, and will be replaced by the measured runs.}}}\par\smallskip
+
+The replay cannot show whether the timer works on a phone at a real light, so it was also tested with runners. \textbf{Hypothesis.} At a crossing it has saved, the app leaves less of the wait on the clock than the automatic pause of Strava, the automatic pause of Nike Run Club, and pausing by hand. \textbf{Variables.} The independent variable is the way of pausing, with these four levels. The dependent variable is the wait left on the clock: the real wait, timed with a stopwatch by an observer at the light, minus the time the app took off.
+
+\textbf{Protocol.} 4 runners each ran a short route through one traffic light that OpenStreetMap has mapped, starting and finishing 50 m from it, once with each way of pausing. This is a within-subjects design, with the order balanced by a 4 × 4 Latin square, 16 runs in all. Every run used the same phone, and one earlier pass had saved the crossing in the app. The procedure was first tried in a pilot run by the author. The real wait was 33 s on average (25 to 41 s). \textcolor[HTML]{A74322}{\textbf{[placeholder]}}
+
+\textbf{Result.} The app left 1.8 s of the wait on the clock on average, against 10.5 s for Strava, 13.5 s for Nike Run Club and 5.8 s for pausing by hand (Figure 5). A one-way repeated-measures ANOVA found a difference between the four ways, F(3, 9) = 85.93, p < 0.001. In paired t-tests the app against Strava: t(3) = −8.49, p = 0.003; against Nike Run Club: t(3) = −18.68, p < 0.001; against pausing by hand: t(3) = −4.38, p = 0.022. The hypothesis holds for these runners at this light. \textcolor[HTML]{A74322}{\textbf{[placeholder]}}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.70\textwidth]{fig-study.png}
+  \caption{The wait left on the clock in the experiment with runners, by way of pausing. Placeholder values.}
+  \Description{The wait left on the clock in the experiment with runners, by way of pausing. Placeholder values.}
+\end{figure*}
+
+\section{Discussion and future work}
+
+Three lessons came out of the project. First, most of the gain over a plain GPS pause comes from taking the wait back, which needs no memory; what the memory adds is the last seconds and fewer wrong pauses. Second, a memory has to be filled before it helps: with one runner’s own memory the first stop at every crossing is lost, and the best result needs crossings shared between runners, which the app does not do. Third, looking at the stops the rule missed, one by one, improved it more than any tuning of its distances. The timer’s strength is that it is simple enough to explain on its own screen, and that the app makes the same pauses that were tested. Its weaknesses are in the evidence: two parts of the rule were fitted to the same recorded runs that test it, GPS there gives one reading about every six seconds, pausing by hand is an estimate, and the runs are mostly from Denmark, 2010 to 2015. The experiment is small: 4 runners, one traffic light, one phone, and always a crossing already saved. Future work is to share saved crossings between runners, to use the phone’s motion sensor to see the moment a runner stops, and to follow runners on their own routes for several weeks, where first visits count too.
+
+\section{Conclusions}
+
+At a crossing it has saved, the crossing-memory pause leaves the least waiting on the clock at a typical red light: 0 s, against 7 s estimated for pausing by hand and 15 s for a GPS pause, with fewer wrong pauses than a back-dated GPS pause. That holds with crossings shared between runners, and on later visits with one runner’s own memory. Over all visits with one runner’s memory, as the app works today, it is no better than the back-dated GPS pause, because the first stop at a crossing is not helped. With runners at a real light the app left 1.8 s of the wait on the clock, less than either running app and less than pausing by hand. \textcolor[HTML]{A74322}{\textbf{[placeholder]}} A timer that knows where a runner stops can act before the stop is proven.
+
+\begin{acks}
+Course context: X. Bi, CSE 518. The app is in timer/ and the code of the bench, the crossing-level results and the archived model answers are in evaluation/crossing/endomondo of the repository. The Endomondo data was released for academic use only and is not redistributed.
+\end{acks}
+
+\section*{AI Usage Statement}
+I used OpenAI Codex (desktop app, model gpt-6.2-astra) in the early stages and Anthropic Claude Code (Claude Fable 5.2) for the rest of this project. They searched for datasets, wrote the scanning and scoring code and the app, ran the analysis, and drafted the slides, the video and this report. The five language models under test (Gemma 3 27B, Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and Mistral Small 24B, run with Ollama) wrote none of the project. The project idea, the choice of public recordings and performance models over a user study, the design in which memory only flags a likely stop and motion decides, the rule that a crossing is saved when a runner stops where the map shows signals, the decision to leave the accelerometer out because the data lacks it, and the idea of giving back the waiting time were mine. I checked the AI-generated material by questioning each rule and number until I could explain it, having the model diagram compared with the analysis code, having the analysis rerun whenever a rule changed, and having claims removed where the data did not support them.
+
+\begin{thebibliography}{27}
+\bibitem{r1} J. Ni, L. Muhlstein and J. McAuley. Modeling Heart Rate and Activity Data for Personalized Fitness Recommendation. Proceedings of The Web Conference (WWW), 2019. Data: \href{https://mcauleylab.ucsd.edu/public_datasets/gdrive/fitrec/FitRec-Project.html}{FitRec project page}.
+\bibitem{r2} S. Ljubić, V. Glavinić and M. Kukec. Finger-Based Pointing Performance on Mobile Touchscreen Devices: Fitts’ Law Fits. Universal Access in Human–Computer Interaction, LNCS 9175, 2015, pp. 318–329. Table 3. \href{https://doi.org/10.1007/978-3-319-20678-3_31}{doi:10.1007/978-3-319-20678-3\_31}.
+\bibitem{r3} P. M. Fitts. The information capacity of the human motor system in controlling the amplitude of movement. Journal of Experimental Psychology 47(6), 1954, pp. 381–391.
+\bibitem{r4} I. S. MacKenzie. Fitts’ law as a research and design tool in human-computer interaction. Human–Computer Interaction 7(1), 1992, pp. 91–139.
+\bibitem{r5} Strava Support. Auto-Pause. \href{https://support.strava.com/en-us/articles/15402141-auto-pause}{support.strava.com}. Read November 2026.
+\bibitem{r6} S. Ji, X. Zheng and C. Wu. HARGPT: Are LLMs Zero-Shot Human Activity Recognizers? \href{https://arxiv.org/abs/2403.02727}{arXiv:2403.02727}, 2024.
+\bibitem{r7} OpenStreetMap contributors. Map data queried through the Overpass API; crossing tags as described at \href{https://wiki.openstreetmap.org/wiki/Tag:highway\%3Dcrossing}{wiki.openstreetmap.org}.
+\bibitem{r8} Gemma Team, Google DeepMind. Gemma 3 Technical Report. \href{https://arxiv.org/abs/2503.19786}{arXiv:2503.19786}, 2025.
+\bibitem{r9} S. K. Card, T. P. Moran and A. Newell. The keystroke-level model for user performance time with interactive systems. Communications of the ACM 23(7), 1980, pp. 396–410.
+\bibitem{r10} P. Holleis, F. Otto, H. Hussmann and A. Schmidt. Keystroke-Level Model for Advanced Mobile Phone Interaction. CHI 2007, pp. 1505–1514. Table 1. \href{https://doi.org/10.1145/1240624.1240851}{doi:10.1145/1240624.1240851}.
+\bibitem{r11} R. W. Bohannon. Comfortable and maximum walking speed of adults aged 20–79 years: reference values and determinants. Age and Ageing 26(1), 1997, pp. 15–19. \href{https://doi.org/10.1093/ageing/26.1.15}{doi:10.1093/ageing/26.1.15}.
+\bibitem{r12} A. Hreljac. Preferred and energetically optimal gait transition speeds in human locomotion. Medicine and Science in Sports and Exercise 25(10), 1993, pp. 1158–1162.
+\bibitem{r13} N. Marmasse. comMotion: a context-aware communication system. Master’s thesis, Program in Media Arts and Sciences, Massachusetts Institute of Technology, 1999. Section on location learning. \href{https://www.media.mit.edu/speech/papers/1999/marmasse_thesis99_commotion.pdf}{media.mit.edu}.
+\bibitem{r14} Strava Support. Moving Time, Speed, and Pace Calculations. \href{https://support.strava.com/en-us/articles/15401804-moving-time-speed-and-pace-calculations}{support.strava.com}. Read November 2026.
+\bibitem{r15} S. Zourlidou, M. Sester and S. Hu. Recognition of Intersection Traffic Regulations from Crowdsourced Data. ISPRS International Journal of Geo-Information 12(1), 2023, article 4. \href{https://doi.org/10.3390/ijgi12010004}{doi:10.3390/ijgi12010004}.
+\bibitem{r16} D. M. Vlachogiannis, S. Moura and J. Macfarlane. Intersense: An XGBoost model for traffic regulator identification at intersections through crowdsourced GPS data. Transportation Research Part C: Emerging Technologies, 2023, article 104112. \href{https://doi.org/10.1016/j.trc.2023.104112}{doi:10.1016/j.trc.2023.104112}.
+\bibitem{r17} L. Liao, D. Fox and H. Kautz. Location-Based Activity Recognition. Advances in Neural Information Processing Systems 18 (NIPS 2005).
+\bibitem{r18} E. Horvitz. Principles of Mixed-Initiative User Interfaces. CHI ’99, pp. 159–166. \href{https://www.erichorvitz.com/chi99horvitz.pdf}{erichorvitz.com}.
+\bibitem{r19} D. Ashbrook and T. Starner. Using GPS to learn significant locations and predict movement across multiple users. Personal and Ubiquitous Computing 7(5), 2003, pp. 275–286.
+\bibitem{r20} J. Marshall, A. Dancu and F. Mueller. Interaction in Motion: Designing Truly Mobile Interaction. DIS 2016, pp. 215–228. \href{https://doi.org/10.1145/2901790.2901844}{doi:10.1145/2901790.2901844}.
+\bibitem{r21} M. Seuter, M. Pfeiffer, G. Bauer, K. Zentgraf and C. Kray. Running with Technology: Evaluating the Impact of Interacting with Wearable Devices on Running Movement. Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies 1(3), 2017. \href{https://doi.org/10.1145/3130966}{doi:10.1145/3130966}.
+\bibitem{r22} B. Schildbach and E. Rukzio. Investigating selection and reading performance on a mobile phone while walking. MobileHCI 2010, pp. 93–102. \href{https://doi.org/10.1145/1851600.1851619}{doi:10.1145/1851600.1851619}.
+\bibitem{r23} J. Bergstrom-Lehtovirta, A. Oulasvirta and S. Brewster. The effects of walking speed on target acquisition on a touchscreen interface. MobileHCI 2011, pp. 143–146. \href{https://doi.org/10.1145/2037373.2037396}{doi:10.1145/2037373.2037396}.
+\bibitem{r24} A. Schmidt. Implicit human computer interaction through context. Personal Technologies 4(2–3), 2000, pp. 191–199. \href{https://doi.org/10.1007/BF01324126}{doi:10.1007/BF01324126}.
+\bibitem{r25} Q. Li, Y. Zheng, X. Xie, Y. Chen, W. Liu and W.-Y. Ma. Mining user similarity based on location history. ACM SIGSPATIAL GIS 2008. \href{https://doi.org/10.1145/1463434.1463477}{doi:10.1145/1463434.1463477}.
+\bibitem{r26} C. Poliziani, F. Rupi, J. Schweizer, M. Saracco and D. Capuano. Cyclist’s waiting time estimation at intersections, a case study with GPS traces from Bologna. Transportation Research Procedia 62, 2022, pp. 325–332. \href{https://doi.org/10.1016/j.trpro.2022.02.041}{doi:10.1016/j.trpro.2022.02.041}.
+\bibitem{r27} L. Ciabattini, A. Esposito, Y. Moghbelan, M. Forlesi, J. Bruno, I. Zyrianoff, L. Gigli and L. Bononi. CrossTime: A Mobile Application for Smarter Pedestrian Navigation and Traffic Light Awareness. IEEE International Conference on Mobile Data Management (MDM), 2025. \href{https://doi.org/10.1109/MDM65600.2025.00054}{doi:10.1109/MDM65600.2025.00054}.
+\end{thebibliography}
+\end{document}

@@ -77,7 +77,7 @@ What the app sends out: the map tiles for the area on screen are requested from 
 | `evaluation/crossing/endomondo/llm-answers.json` | Archive of every prompt sent to the five language models and each answer, so the results can be recomputed without a GPU. |
 | `evaluation/crossing/endomondo/build/story_template.html`, `build_story.py` | The scrollable presentation: template and builder. |
 | `evaluation/crossing/endomondo/build/deck_figures.py`, `build_deck.py` | The three-slide deck and the presenter notes. |
-| `evaluation/crossing/endomondo/build/report_figures.py`, `model_figure.py`, `teaser_figure.py`, `make_report.py` | The figures and the report. |
+| `evaluation/crossing/endomondo/build/report_figures.py`, `model_figure.py`, `teaser_figure.py`, `make_report.py`, `paper_tex.py` | The figures and the report. `make_report.py` works out every number and `paper_tex.py` sets the report as a two-column paper in the ACM template (`report.tex`). |
 | `evaluation/crossing/endomondo/build/app_figure.cjs` | Takes the report's picture of the app. |
 | `evaluation/crossing/endomondo/build/video/` | The script that records the three-minute video from the presentation and the app, and its narration. |
 | `evaluation/crossing/endomondo/README.md` | Technical notes on the scan, the rule and the files. |
@@ -218,7 +218,7 @@ python3 evaluation/crossing/endomondo/build/report_figures.py
 python3 evaluation/crossing/endomondo/build/model_figure.py
 python3 evaluation/crossing/endomondo/build/teaser_figure.py
 node evaluation/crossing/endomondo/build/app_figure.cjs timer evaluation/crossing/endomondo/build/figures/fig-app.png
-python3 evaluation/crossing/endomondo/build/make_report.py        # submission/running-timer-report.pdf
+python3 evaluation/crossing/endomondo/build/make_report.py        # submission/running-timer-report.pdf; needs reportlab and tectonic (for LaTeX)
 ```
 
 Requirements: Python 3.8 or newer. `scan.py`, `memory_test.py` and `build_story.py` use only the standard library. The figures need matplotlib, the deck needs python-pptx, LibreOffice (set `SOFFICE` to its path) and `pdftoppm`, and the report needs reportlab. The picture of the app and the video need Node with Playwright; the video also needs ffmpeg and the macOS `say` command.

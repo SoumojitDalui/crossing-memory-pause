@@ -99,15 +99,21 @@ MUTE = False          # True while the long working-out runs: it computes every 
 KEPT = {}             # tables of the long working-out by their number there, e.g. "Table 9", for the short body to print
 
 
+import paper_tex  # noqa: E402
+PAPER = paper_tex.Paper()          # the report itself: a two-column paper in the ACM template, set by LaTeX
+
+
 def p(text, st=BODY):
     if not MUTE:
         story.append(Paragraph(text, st))
+        PAPER.p(text, "body" if st is BODY else "step" if st is STEP else "ref" if st is REF else "top")
 
 
 def h1(text):
     if not MUTE:
         story.append(CondPageBreak(112))          # a heading never sits alone at the foot of a page
         story.append(Paragraph(text, H1))
+        PAPER.h1(text)
 
 
 def h2(text, *following):
@@ -117,6 +123,7 @@ def h2(text, *following):
         story.append(CondPageBreak(84))
     story.append(Paragraph(text, H2))
     story.extend(Paragraph(t, BODY) for t in following)
+    PAPER.h2(text, *following)
 
 
 def figure(file, height, caption, *before, scale=1.0):
@@ -124,6 +131,7 @@ def figure(file, height, caption, *before, scale=1.0):
         return
     picture = Image(str(HERE / "figures" / file), width=WIDTH * scale, height=height * scale)
     picture.hAlign = "CENTER"
+    PAPER.figure(file, caption)
     story.append(KeepTogether(list(before) + [Spacer(1, 3), picture, Spacer(1, 5), Paragraph(caption, CAPC), Spacer(1, 2)]))
 
 
@@ -132,6 +140,7 @@ def table(rows, widths, caption=None):
         if caption:
             KEPT[" ".join(caption.split()[:2]).rstrip(".")] = (rows, widths)
         return
+    PAPER.table(rows, widths, caption)
     data = [[Paragraph(str(c), HEAD) for c in rows[0]]] + [[Paragraph(str(c), CELL) for c in r] for r in rows[1:]]
     t = Table(data, colWidths=widths, hAlign="LEFT", repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), INK), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -144,6 +153,7 @@ def table(rows, widths, caption=None):
 def box(text):
     if MUTE:
         return
+    PAPER.box(text)
     t = Table([[Paragraph(text, BOX)]], colWidths=[WIDTH], hAlign="LEFT")
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PALE), ("LEFTPADDING", (0, 0), (-1, -1), 10),
                            ("RIGHTPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 8),
@@ -242,9 +252,8 @@ p(f"Which way of pausing loses the least time at a red light? A comparison on pu
 p("Soumojit Dalui  ·  Stony Brook University  ·  CSE 518 Human–Computer Interaction", style("Arial", 9.5, 13, 12))
 _tw, _th = ImageReader(str(HERE / "figures" / "fig-teaser.png")).getSize()
 figure("fig-teaser.png", WIDTH * _th / _tw,
-       f"Figure 1. One wait of {none['median_stop_s']:.0f} s at a red light, the typical stop on the recorded runs, and how much of it "
-       "each way of pausing leaves on the clock. The crossing-memory pause knows the crossing, so it counts from the "
-       "moment the runner arrives and takes the whole wait back out.")
+       "Figure 1. The timers read 12:00 on arrival. The displays show their readings when the light turns green, before the walk across. "
+       "GPS results use rounded medians from replay. ¹The manual pause uses a modeled tap time.")
 story.append(Paragraph("Abstract", H2))
 p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average run time. This project "
   "proposes a timer that remembers the crossings where previous runners have stopped, counts the wait from the moment "
@@ -1263,10 +1272,7 @@ for ref in [
     p(ref, REF)
 
 out = ROOT / "submission" / "running-timer-report.pdf"
-doc = SimpleDocTemplate(str(out), pagesize=letter, leftMargin=52, rightMargin=52, topMargin=58, bottomMargin=56,
-                        title="The crossing-memory pause: a run timer that remembers the crossing",
-                        subject="CSE 518 research project report")
-doc.build(story, onFirstPage=frame, onLaterPages=frame)
-print("wrote", out.relative_to(ROOT), "-", doc.page, "pages")
+pages = PAPER.build(HERE / "report.tex", out, draft=bool(STUDY and STUDY["placeholder"]))
+print("wrote", out.relative_to(ROOT), "-", pages, "pages")
 print("busiest crossing:", top["id"], top_runners, "runners,", top_stopped, "stopped,", top_only_passed, "only passed,",
       top_stops, "stop runs,", top_passes, "passes")
