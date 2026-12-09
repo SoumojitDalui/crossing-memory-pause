@@ -164,6 +164,23 @@ All results in this README are for the rule with both changes. In the main compa
 
 - It covers about a quarter of the runs (27,738 of 97,360). The public map servers were overloaded when it was run, so only the busiest squares were fetched. `scan_map.py signals` resumes from there. The figures are in `map-benchmark.json`.
 
+## Study with runners
+
+**Not run yet: the values in the report are placeholders.** The plan is a within-subjects experiment: four runners, each
+running through one mapped traffic light once with each of four ways of pausing (this app, Strava's automatic pause,
+Nike Run Club's automatic pause, and pausing by hand), in an order balanced by a 4 × 4 Latin square. The measure is the
+wait left on the clock: the real wait, timed by stopwatch, minus the time the app took off.
+
+`evaluation/study/runs.csv` holds one row per run. Put the measured values there, delete its first line (the one that
+says PLACEHOLDER), then run:
+
+```
+python3 evaluation/study/study.py
+```
+
+That writes `study-summary.json` (means, a repeated-measures ANOVA, paired t-tests) and the report's figure. While the
+first line is still there, the report prints a draft warning on every page.
+
 ## How the timer rule works
 
 1. A crossing is saved in memory when a runner stops where OpenStreetMap shows a traffic signal or signalized crossing within 35 m. What is saved is the spot where the runner stopped together with every signal of that junction on the map (signals within 40 m of each other), so it is the same crossing from any corner.

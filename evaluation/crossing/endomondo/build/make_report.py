@@ -83,9 +83,11 @@ def style(face, size, lead, after, colour=INK, before=0):
 
 BODY = style("Georgia", 10.5, 15.4, 7)
 H1 = style("Georgia", 19, 24, 8, before=10)
-H1.keepWithNext = 1          # a section heading never sits alone at the foot of a page
 H2 = style("ArialB", 11.5, 15, 4, TEAL, before=5)
 CAP = style("Arial", 8.8, 12.2, 10, TEAL)
+CAPC = style("Arial", 8.8, 12.2, 10, TEAL)          # under a figure, centred like the figure
+CAPC.alignment = 1
+RUST = colors.HexColor("#A74322")                   # for anything that is still a placeholder
 CELL = style("Arial", 9, 12, 0)
 HEAD = style("ArialB", 9, 12, 0, colors.white)
 BOX = style("Arial", 8.8, 12.6, 0)
@@ -103,21 +105,24 @@ def p(text, st=BODY):
 
 def h1(text):
     if not MUTE:
+        story.append(CondPageBreak(120))          # a heading never sits alone at the foot of a page
         story.append(Paragraph(text, H1))
 
 
 def h2(text, *following):
     if MUTE:
         return
-    story.append(KeepTogether([Paragraph(text, H2)] + [Paragraph(t, BODY) for t in following]))
+    story.append(CondPageBreak(84))
+    story.append(Paragraph(text, H2))
+    story.extend(Paragraph(t, BODY) for t in following)
 
 
 def figure(file, height, caption, *before, scale=1.0):
     if MUTE:
         return
     picture = Image(str(HERE / "figures" / file), width=WIDTH * scale, height=height * scale)
-    picture.hAlign = "LEFT"
-    story.append(KeepTogether(list(before) + [picture, Spacer(1, 4), Paragraph(caption, CAP)]))
+    picture.hAlign = "CENTER"
+    story.append(KeepTogether(list(before) + [Spacer(1, 3), picture, Spacer(1, 5), Paragraph(caption, CAPC), Spacer(1, 2)]))
 
 
 def table(rows, widths, caption=None):
@@ -156,6 +161,10 @@ def frame(canvas, doc):
     canvas.line(52, 42, w - 52, 42)
     canvas.drawString(52, 27, "Crossing memory for an automatic run timer")
     canvas.drawRightString(w - 52, 27, str(doc.page))
+    if STUDY and STUDY["placeholder"]:
+        canvas.setFillColor(RUST)
+        canvas.setFont("ArialB", 8.5)
+        canvas.drawCentredString(w / 2, h - 34, "DRAFT: the runner study values are placeholders")
 
 
 def pct(x, digits=0):
@@ -220,10 +229,15 @@ _MBO, _MBL = _MB["rules"]["Crossing-memory pause, own memory"], _MB["at_crossing
 APP_SAME = APP["saved"]["identical"] / APP["saved"]["visits"]
 _w, _h = ImageReader(str(HERE / "figures" / "fig-app.png")).getSize()
 APP_FIG = _h / _w                                                    # the picture of the app keeps its own shape
+_study = ROOT / "evaluation" / "study" / "study-summary.json"          # from evaluation/study/study.py
+STUDY = json.loads(_study.read_text()) if _study.exists() else None
+HOLD = ' <font color="#A74322"><b>[placeholder]</b></font>' if STUDY and STUDY["placeholder"] else ""
+_left = lambda c: f"{STUDY['wait_left_s'][c]['mean']:.1f} s"
 # ---------------------------------------------------------------- title and abstract
 p("The crossing-memory pause: a run timer that remembers the crossing", style("Georgia", 27, 32, 4))
 p(f"Which way of pausing loses the least time at a red light? A comparison on public GPS recordings of {scan['runners']} runners",
   style("GeorgiaI", 13, 18, 12, TEAL))
+p("Soumojit Dalui  ·  Stony Brook University  ·  CSE 518 Human–Computer Interaction", style("Arial", 9.5, 13, 12))
 story.append(Paragraph("Abstract", H2))
 p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the pace. This project "
   "proposes a timer that remembers the crossings where the runner has stopped, counts the wait from the moment the "
@@ -232,7 +246,23 @@ p("A run timer keeps counting while the runner waits at a red light, so the wait
   f"pause leaves {med(one):.0f} s on the clock and pausing by hand an estimated {hand_stop:.0f} s (keystroke-level model "
   f"and Fitts’ law). With crossings shared between runners, the crossing-memory pause leaves {med(mine):.0f} s at a typical "
   f"stop and {avg(mine)} s on average. With one runner’s own memory, as the app has it, it is ahead only at crossings "
-  "already saved. Two parts of the rule were chosen on the same data, so the results still need a test with runners.")
+  "already saved. Two parts of the rule were chosen on the same data."
+  + (f" In a study with {STUDY['runners']} runners at one traffic light the app left {_left('app')} of the real wait on the "
+     f"clock, against {_left('strava')} for Strava, {_left('nike')} for Nike Run Club and {_left('hand')} for pausing by hand.{HOLD}"
+     if STUDY else " The results still need a test with runners."))
+# the headline in four numbers
+_BIG, _BIGT, _SMALL = style("Georgia", 23, 26, 2), style("Georgia", 23, 26, 2, TEAL), style("Arial", 8.6, 11.4, 0)
+_strip = Table([[Paragraph(f"{none['median_stop_s']:.0f} s", _BIG), Paragraph(f"{med(one):.0f} s", _BIG),
+                 Paragraph(f"{hand_stop:.0f} s", _BIG), Paragraph(f"{med(mine):.0f} s", _BIGT)],
+                [Paragraph("timer left running", _SMALL), Paragraph("automatic GPS pause", _SMALL),
+                 Paragraph("pausing by hand (estimate)", _SMALL), Paragraph("crossing-memory pause, crossings shared", _SMALL)]],
+               colWidths=[WIDTH / 4] * 4, hAlign="LEFT")
+_strip.setStyle(TableStyle([("BACKGROUND", (3, 0), (3, -1), PALE), ("LINEABOVE", (0, 0), (-1, 0), 0.8, INK),
+                            ("LINEBELOW", (0, -1), (-1, -1), 0.5, RULE), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                            ("LEFTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, 0), 9),
+                            ("TOPPADDING", (0, 1), (-1, 1), 0), ("BOTTOMPADDING", (0, 1), (-1, 1), 9)]))
+story.extend([Spacer(1, 4), _strip, Spacer(1, 5),
+              Paragraph(f"Seconds of a typical {none['median_stop_s']:.0f} s red-light wait that stay on the clock, on the recorded runs.", CAP)])
 MUTE = True           # from here to the short report below, nothing is printed
 
 # ---------------------------------------------------------------- introduction
@@ -953,7 +983,7 @@ p("The rule runs as a web app on the phone’s GPS (Figure 2), with a Run view, 
   + (f"all {_MEC['visits']:,}" if _MEC["identical"] == _MEC["visits"] else f"{_MEC['identical']:,} of the {_MEC['visits']:,}")
   + " visits of the map benchmark.")
 figure("fig-app.png", WIDTH * APP_FIG,
-       "Figure 2. The app on a laptop: the second replay, paused at the crossing saved during the first.", scale=0.62)
+       "Figure 2. The app on a laptop: the second replay, paused at the crossing saved during the first.", scale=0.66)
 
 h1("Evaluation method")
 p("The test replays the public Endomondo collection [1]: "
@@ -970,7 +1000,6 @@ p("Pausing by hand is estimated, not measured, with the keystroke-level model [9
   "last three GPS speeds at each reading and asked to answer RUN or PAUSE, without memory.")
 table(*KEPT["Table 1"], "Table 1. Keystroke-level estimate of one pause by hand. That much of each wait is counted before the pause lands.")
 
-story.append(CondPageBreak(150))          # the heading goes with its first paragraph
 h1("Results")
 h2("The main comparison",
    f"A plain GPS pause leaves {med(one):.0f} s of a typical stop on the clock (Table 2, Figure 3), more than pausing by "
@@ -980,7 +1009,7 @@ h2("The main comparison",
 table([["Way of pausing", "Left at a typical stop", "Left on average", "Stops never paused", "Run-throughs paused by mistake"],
        ["Timer left running", f"{med(none):.0f} s", f"{avg(none)} s", "100%", "0%"],
        ["Language models (five)", _llm_med, f"{min(v['mean_s'] for v in PLAIN)} to {max(v['mean_s'] for v in PLAIN)} s",
-        f"{pct(min(_llm_missed), 1)} to {pct(max(_llm_missed), 1)}", f"{pct(min(_llm_wrong), 1)} to {pct(max(_llm_wrong), 1)}"],
+        f"{pct(min(_llm_missed))} to {pct(max(_llm_missed))}", f"{pct(min(_llm_wrong))} to {pct(max(_llm_wrong))}"],
        ["Plain GPS pause", f"{med(one):.0f} s", f"{avg(one)} s", _missed(SG), _paused(SG)],
        ["Pausing by hand (estimate)", f"{hand_stop:.0f} s", f"{hand_stop} s", "not measured", "not measured"],
        ["Back-dated GPS pause (takes the wait back)", f"{med(one_bd):.0f} s", f"{avg(one_bd)} s", _missed(SQ), _paused(SQ)],
@@ -989,7 +1018,7 @@ table([["Way of pausing", "Left at a typical stop", "Left on average", "Stops ne
       f"Table 2. Every way of pausing on the same {SM['stops']} stops and {SM['passes']:,} run-throughs.")
 figure("fig7-main.png", WIDTH * 3.5 / 7.0,
        "Figure 3. Left: seconds of the wait still counted at a stop, each language model shown on its own. Right: stops "
-       "missed and run-throughs paused by mistake.", scale=0.82)
+       "missed and run-throughs paused by mistake.", scale=0.92)
 p(f"A back-dated GPS pause, which takes the wait back after one slow reading and has no memory, leaves {med(one_bd):.0f} s "
   f"at a typical stop and {avg(one_bd)} s on average, so much of the gain over a plain pause comes from taking the wait "
   f"back. What the memory adds is counting from arrival and fewer wrong pauses: {_paused(SM)} of run-throughs against "
@@ -1035,19 +1064,60 @@ h2("Two changes from missed stops",
    f"{_rc['both changes']['standing_counted_as_running_s_per_stop']} s. All results here are for the rule with both "
    "changes. They were chosen on this same data, so the gain is partly fitted to it.")
 
+if STUDY:
+    _sig = lambda x: x["p"] < 0.05
+    _pp = lambda x: "p &lt; 0.001" if x["p"] < 0.001 else f"p = {x['p']:.3f}"
+    _an, _ts = STUDY["anova"], STUDY["tests"]
+    _won = [x for x in _ts if _sig(x) and x["mean_difference_s"] < 0]          # where the app left significantly less
+    _short = {"strava": "Strava", "nike": "Nike Run Club", "hand": "pausing by hand"}
+    _list = lambda xs: xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    h1("A study with runners")
+    if STUDY["placeholder"]:
+        box('<font color="#A74322"><b>Placeholder values.</b> The study has not been run yet. Every number in this section, and '
+            "Figure 4, is made up to show the layout, and will be replaced by the measured runs.</font>")
+    p("The replay cannot show whether the timer works on a phone at a real light, so it was also tested with runners, as "
+      "a controlled experiment. <b>Hypothesis.</b> At a crossing it has saved, the app leaves less of the wait on the clock "
+      "than the automatic pause of Strava, the automatic pause of Nike Run Club, and pausing by hand. <b>Variables.</b> The "
+      "independent variable is the way of pausing, with these four levels. The dependent variable is the wait left on the "
+      "clock: the real wait, timed with a stopwatch by an observer at the light, minus the time the app took off.")
+    p(f"<b>Protocol.</b> {STUDY['runners']} runners each ran a short route through one traffic light that OpenStreetMap has "
+      "mapped, starting and finishing 50 m from it, once with each way of pausing. This is a within-subjects design, with "
+      f"the order balanced by a 4 × 4 Latin square, {STUDY['runs']} runs in all. Every run used the same phone, and one "
+      "earlier pass had saved the crossing in the app. The procedure was first tried in a pilot run by the author. The real "
+      f"wait was {STUDY['real_wait_s']['mean']:.0f} s on average ({STUDY['real_wait_s']['shortest']:.0f} to "
+      f"{STUDY['real_wait_s']['longest']:.0f} s).{HOLD}")
+    figure("fig-study.png", WIDTH * 2.25 / 7.0,
+           "Figure 4. The wait left on the clock in the study with runners, by way of pausing."
+           + (" Placeholder values." if STUDY["placeholder"] else ""))
+    p(f"<b>Result.</b> The app left {_left('app')} of the wait on the clock on average, against {_left('strava')} for Strava, "
+      f"{_left('nike')} for Nike Run Club and {_left('hand')} for pausing by hand (Figure 4). A one-way repeated-measures "
+      f"ANOVA {'found' if _sig(_an) else 'did not find'} a difference between the four ways, F({_an['df1']}, {_an['df2']}) = "
+      f"{_an['f']}, {_pp(_an)}. In paired t-tests the app against "
+      + "; against ".join(f"{_short[x['against']]}: t({x['df']}) = {str(x['t']).replace('-', '−')}, {_pp(x)}" for x in _ts) + ". "
+      + ("The hypothesis holds for these runners at this light." if len(_won) == len(_ts) else
+         f"The hypothesis holds against {_list([_short[x['against']] for x in _won])} only." if _won else
+         "The hypothesis is not supported by these runs.") + HOLD)
+
 h1("Limits and next steps")
-p("The evaluation replays recorded runs; nobody has used the timer on a run, and two parts of the rule were fitted to "
-  "the same data. The best result needs crossings shared between runners, and the app keeps one runner’s only. GPS "
-  "gives one reading about every six seconds, pausing by hand is an estimate, and the runs are mostly from Denmark, "
-  "2010 to 2015. The next step is a within-subjects study with runners at a mapped traffic light: the app against the "
-  "automatic pause of two running apps and against pausing by hand, with the real wait timed by stopwatch.")
+p("Two parts of the rule were fitted to the same recorded runs that test it. The best result on those runs needs "
+  "crossings shared between runners, and the app keeps one runner’s only. GPS gives one reading about every six seconds, "
+  "pausing by hand is an estimate there, and the runs are mostly from Denmark, 2010 to 2015. "
+  + (f"The study is small: {STUDY['runners']} runners, one traffic light, one phone and one run with each way of pausing, "
+     "always at a crossing already saved. The next step is more runners on their own routes over several weeks, where "
+     "first visits count too." if STUDY else
+     "Nobody has used the timer on a run. The next step is a within-subjects study with runners at a mapped traffic "
+     "light: the app against the automatic pause of two running apps and against pausing by hand, with the real wait "
+     "timed by stopwatch."))
 
 h1("Conclusion")
 p("At a crossing it has saved, the crossing-memory pause leaves the least waiting on the clock at a typical red light: "
   f"{med(mine):.0f} s, against {hand_stop:.0f} s estimated for pausing by hand and {med(one):.0f} s for a GPS pause, with "
   "fewer wrong pauses than a back-dated GPS pause. That holds with crossings shared between runners, and on later "
   "visits with one runner’s own memory. Over all visits with one runner’s memory, as the app works today, it is no "
-  "better than the back-dated GPS pause, because the first stop at a crossing is not helped.")
+  "better than the back-dated GPS pause, because the first stop at a crossing is not helped."
+  + (f" With runners at a real light the app left {_left('app')} of the wait on the clock, less than either running app "
+     f"and less than pausing by hand.{HOLD}" if STUDY and all(STUDY['wait_left_s']['app']['mean'] < STUDY['wait_left_s'][c]['mean']
+                                                             for c in ('strava', 'nike', 'hand')) else ""))
 
 story.append(CondPageBreak(190))
 h1("Acknowledgements, AI usage and references")
