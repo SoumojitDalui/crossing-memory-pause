@@ -110,6 +110,11 @@ body:not(.has-map) #map{display:none}
 #main::after{content:"";position:absolute;inset:0 100% 0 0;background:rgba(255,255,255,.3)}
 #main.holding::after{inset:0;transition:inset .7s linear}
 body:not([data-view=run]):not([data-live]) .clock #main{display:none}   /* in the strip, the button only ends a run */
+/* on a phone the strip is too narrow for the state, the time and two buttons side by side: the buttons go underneath */
+@media (max-width:560px){
+  body:not([data-view=run])[data-live] .clock .actions{grid-area:5/1/6/4;margin-top:8px}
+  body:not([data-view=run])[data-live] .clock #main{flex:1}
+}
 body[data-state=paused] .clock{background:var(--amber-tint)}
 body[data-state=paused] .time{color:var(--amber)}
 body[data-state=ended] .line{min-height:0 !important}
