@@ -243,8 +243,8 @@ p("Soumojit Dalui  ·  Stony Brook University  ·  CSE 518 Human–Computer Inte
 story.append(Paragraph("Abstract", H2))
 p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average run time. This project "
   "proposes a timer that remembers the crossings where previous runners have stopped, counts the wait from the moment "
-  "the runner arrives there, and takes it back out. It runs as a web app on the phone and is tested on public recordings of "
-  f"{scan['runs']:,} runs by {scan['runners']} runners. At a typical red-light stop of {none['median_stop_s']:.0f} s, a GPS "
+  "the runner arrives there, and takes it back out. "
+  f"On recorded runs, at a typical red-light stop of {none['median_stop_s']:.0f} s, a GPS "
   f"pause leaves {med(one):.0f} s on the clock and pausing by hand an estimated {hand_stop:.0f} s (keystroke-level model "
   f"and Fitts’ law). With crossings shared between runners, the crossing-memory pause leaves {med(mine):.0f} s at a typical "
   f"stop and {avg(mine)} s on average. With one runner’s own memory, as the app has it, it is ahead only at crossings "
