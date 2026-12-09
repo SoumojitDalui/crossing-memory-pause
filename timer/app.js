@@ -31,7 +31,6 @@
   let frozen = false;                                         // a replay held still
   let forgotten = null;                                       // the crossings just forgotten, kept for Undo
   const asking = new Set();                                   // map questions of the run in progress, so they can be dropped when it ends
-  const outcomes = {};                                        // what each replay did last time, shown on its button
   const overruled = { at: -1e9 };                             // when I last tapped the overrule button: a second tap straight after does nothing
 
   // ---------------------------------------------------------------- memory: the saved crossings
@@ -271,10 +270,6 @@
     asking.clear();
     const started = run.timer.started(), wasLive = !run.done;
     if (wasLive && started) run.timer.finish(run.clock());    // an open pause ends at the last reading that vouches for it
-    if (wasLive && started && run.replayName) {
-      const v = run.timer.view(run.clock());
-      outcomes[run.replayName] = `Last time: ${v.paused >= 1 ? waitText(v.paused) + " taken off" : "nothing taken off"}, run time ${clockText(v.moving)}.`;
-    }
     if (wasLive && !quiet && started) {
       const v = run.timer.view(run.clock());
       note(run.clock(), `Run ended. Time ${clockText(v.moving)}, with ${Math.round(v.paused)} s of waiting taken off.`);
@@ -553,14 +548,8 @@
     // Demo: what can be played now
     const ready = demoSaved();
     $("#demobusy").hidden = !gps;
-    for (const b of $$("[data-replay]")) {
-      const need = b.dataset.replay !== "first" && !ready, text = b.querySelector("span");
-      b.disabled = gps || need;
-      const words = need ? "Play replay 1 first. It saves the crossing." : b.dataset.replay === "first" && ready ? "Plays as a first visit again: the saved crossing is forgotten first." : text.dataset.text;
-      if (text.textContent !== words) text.textContent = words;
-      const last = b.querySelector("em"), was = outcomes[b.dataset.replay] || "";
-      if (last.textContent !== was) last.textContent = was;
-    }
+    for (const b of $$("[data-replay]")) b.disabled = gps || (b.dataset.replay !== "first" && !ready);   // 2 and 3 pass the crossing that 1 saves
+    $("#replaynote").hidden = ready || gps;
     $("#playplan").disabled = gps || !Plan.ready();        // not while the pins make no run, or the way is still being found
 
     // Why: what the timer sees, and its memory

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14213D">
 <title>Crossing-memory pause: run timer</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body data-state="ready" data-view="run">
 <h1 class="sr">Crossing-memory pause: a run timer that remembers the crossing</h1>
@@ -72,10 +72,11 @@
 
     <h3>Replays</h3>
     <div class="replays">
-      <button type="button" data-replay="first"><b>1 · First visit</b><span data-text="The crossing is not saved yet. The timer asks the map.">The crossing is not saved yet. The timer asks the map.</span><em></em></button>
-      <button type="button" data-replay="again"><b>2 · Same crossing, another day</b><span data-text="The wait is counted from my arrival.">The wait is counted from my arrival.</span><em></em></button>
-      <button type="button" data-replay="green"><b>3 · Green light</b><span data-text="I run through. Nothing is taken off.">I run through. Nothing is taken off.</span><em></em></button>
+      <button type="button" data-replay="first">1 · First visit</button>
+      <button type="button" data-replay="again">2 · Same crossing, another day</button>
+      <button type="button" data-replay="green">3 · Green light</button>
     </div>
+    <p class="note" id="replaynote" hidden>Play 1 first. It saves the crossing.</p>
 
     <h3>My own run <small id="planfacts"></small></h3>
     <div class="planrow">
@@ -110,6 +111,13 @@
       <div><dt>Why</dt><dd>This page. What the timer sees right now, what it has done on this run, the crossings it has saved, and my finished runs.</dd></div>
     </dl>
 
+    <h3>The three replays</h3>
+    <dl class="tabshelp numbered">
+      <div><dt>1</dt><dd><b>First visit.</b> The crossing is not saved yet. I stop at it; after two slow readings the timer asks the map, finds traffic lights, pauses, counts the wait back, and saves the crossing. Playing it again forgets the crossing first.</dd></div>
+      <div><dt>2</dt><dd><b>Same crossing, another day.</b> The crossing is saved now. The timer counts from my arrival and pauses on the first slow reading.</dd></div>
+      <div><dt>3</dt><dd><b>Green light.</b> I run through. Nothing is taken off.</dd></div>
+    </dl>
+
     <div class="seesblock">
     <h3>What the timer sees</h3>
     <dl class="sees">
@@ -140,10 +148,10 @@
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="engine.js?v=30"></script>
-<script src="demo.js?v=30"></script>
-<script src="plan.js?v=30"></script>
-<script src="visits.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="engine.js?v=31"></script>
+<script src="demo.js?v=31"></script>
+<script src="plan.js?v=31"></script>
+<script src="visits.js?v=31"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
