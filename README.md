@@ -22,7 +22,7 @@ Then open <http://localhost:8000>. The app has three views, switched with the ta
 
 - **Run**: the map, the clock and one button. *Start run* uses the device's GPS; a GPS run ends on a long press, so a brush of the screen cannot end it.
 - **Demo**: three replays and a run of your own, to watch the timer decide without going for a run.
-- **Why**: what the timer sees at each reading, a log of what it decided, and the saved crossings.
+- **Why**: the help page. It says what the three buttons are, and shows what the timer sees at each reading, a log of what it decided, and the saved crossings.
 
 Before a GPS run starts, the Run view says how many crossings this phone already has saved, with a Forget next to it, because a saved crossing changes how the timer acts there. When a GPS run ends, its result stays on screen until *New run* is pressed, and it is also kept on the phone: the last 30 runs are listed in Why under "My runs on this phone" (run time, start to end, seconds waited at crossings, distance).
 

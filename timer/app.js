@@ -481,7 +481,7 @@
     put("#state", pill[0]); $("#state").dataset.tone = pill[1];
     let line;
     if (state === "ready") line = (problem && problem.text) || ({ demo: "Play replay 1 to watch the timer decide.", why: "Nothing has run yet. Play replay 1 to watch the timer decide." })[body.dataset.view]
-      || (STUDY ? "Press Start run when I am ready to go." : "Start a run, or open Demo to watch the timer decide.");
+      || "";                                                  // the Run view gives no instructions before a run: the three buttons are explained in Why
     else if (state === "locating") line = run.accuracy !== null && run.accuracy > GOOD_M ? `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`
       : run.lost ? "No position yet. Check that location is on, and move to open sky." : "Looking for your position…";
     else if (state === "ended") line = (problem && problem.text) || (run.source === "gps" ? "Run ended. It is kept on this phone." : run.planned ? "My run ended." : "Replay ended.");

@@ -206,6 +206,11 @@ h3 small{font-weight:400;color:var(--grey);font-size:.875rem}
 #speedgraph .readout{fill:var(--ink);font-size:13px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px}
 
 body[data-state=ended] .seesblock{display:none}
+.tabshelp{margin:0}
+.tabshelp div{display:grid;grid-template-columns:3.6rem minmax(0,1fr);gap:0 10px;padding:8px 0;border-top:1px solid var(--line)}
+.tabshelp div:first-child{border-top:0;padding-top:0}
+.tabshelp dt{font-weight:700}
+.tabshelp dd{margin:0;color:var(--ink2);font-size:.9375rem}
 .sees div{padding:12px 0;border-top:1px solid var(--line)}
 .sees div:first-child{border-top:0;padding-top:0}
 .sees dt{font-size:.875rem;color:var(--grey)}
