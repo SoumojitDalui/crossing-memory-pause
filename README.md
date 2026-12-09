@@ -77,7 +77,7 @@ What the app sends out: the map tiles for the area on screen are requested from 
 | `evaluation/crossing/endomondo/llm-answers.json` | Archive of every prompt sent to the five language models and each answer, so the results can be recomputed without a GPU. |
 | `evaluation/crossing/endomondo/build/story_template.html`, `build_story.py` | The scrollable presentation: template and builder. |
 | `evaluation/crossing/endomondo/build/deck_figures.py`, `build_deck.py` | The three-slide deck and the presenter notes. |
-| `evaluation/crossing/endomondo/build/report_figures.py`, `model_figure.py`, `make_report.py` | The figures and the report. |
+| `evaluation/crossing/endomondo/build/report_figures.py`, `model_figure.py`, `teaser_figure.py`, `make_report.py` | The figures and the report. |
 | `evaluation/crossing/endomondo/build/app_figure.cjs` | Takes the report's picture of the app. |
 | `evaluation/crossing/endomondo/build/video/` | The script that records the three-minute video from the presentation and the app, and its narration. |
 | `evaluation/crossing/endomondo/README.md` | Technical notes on the scan, the rule and the files. |
@@ -216,6 +216,7 @@ python3 evaluation/crossing/endomondo/build/deck_figures.py
 python3 evaluation/crossing/endomondo/build/build_deck.py         # slides and presenter notes
 python3 evaluation/crossing/endomondo/build/report_figures.py
 python3 evaluation/crossing/endomondo/build/model_figure.py
+python3 evaluation/crossing/endomondo/build/teaser_figure.py
 node evaluation/crossing/endomondo/build/app_figure.cjs timer evaluation/crossing/endomondo/build/figures/fig-app.png
 python3 evaluation/crossing/endomondo/build/make_report.py        # submission/running-timer-report.pdf
 ```

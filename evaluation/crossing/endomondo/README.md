@@ -93,7 +93,7 @@ Runner numbers replace the Endomondo user ids. No workout id, URL or whole track
 
 - `build/build_story.py` fills `build/story_template.html` and writes `submission/running-timer-story.html`, one self-contained page.
 - `build/deck_figures.py` and `build/build_deck.py` write the three slides (`.pptx`, `.pdf`, `.html`) and `submission/presenter-notes.md`.
-- `build/report_figures.py`, `build/model_figure.py` and `build/make_report.py` write `submission/running-timer-report.pdf`. `model_figure.py` redraws the model diagram from the story template, so the report and the presentation show the same diagram.
+- `build/report_figures.py`, `build/model_figure.py`, `build/teaser_figure.py` and `build/make_report.py` write `submission/running-timer-report.pdf`. `model_figure.py` redraws the model diagram from the story template, so the report and the presentation show the same diagram.
 - `build/app_figure.cjs` takes the report's picture of the app (Node with Playwright).
 - `build/video/record.cjs` records the presentation and the app step by step, following `build/video/narration.json`, and `build/video/make_video.sh` adds the narration.
 
