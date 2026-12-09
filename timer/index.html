@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14213D">
 <title>Crossing-memory pause: run timer</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body data-state="ready" data-view="run">
 <h1 class="sr">Crossing-memory pause: a run timer that remembers the crossing</h1>
@@ -95,8 +95,9 @@
       </ul>
       <button type="button" id="undospeed" class="quiet" disabled>Undo</button>
       <button type="button" id="resetspeed" class="quiet">Reset line</button>
+      <button type="button" id="speedask" class="ask" aria-expanded="false" aria-controls="speedhelp" aria-label="How to change the speed line">?</button>
     </div>
-    <p class="help">Each point sets my speed from there on. Drag a point up or down; drag it to zero to stand still. Touch the line to add a point, also while the run plays. Tap a point twice to remove it.</p>
+    <p class="help" id="speedhelp" hidden>Each point sets my speed from there on. Drag a point up or down; drag it to zero to stand still. Touch the line to add a point, also while the run plays. Tap a point twice to remove it.</p>
   </section>
 
   <section class="panel" id="whypanel" aria-labelledby="why-h">
@@ -140,10 +141,10 @@
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="engine.js?v=28"></script>
-<script src="demo.js?v=28"></script>
-<script src="plan.js?v=28"></script>
-<script src="visits.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="engine.js?v=29"></script>
+<script src="demo.js?v=29"></script>
+<script src="plan.js?v=29"></script>
+<script src="visits.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

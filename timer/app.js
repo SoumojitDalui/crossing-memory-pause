@@ -684,6 +684,12 @@
     sizeMap($("#grip").getAttribute("aria-expanded") === "true" ? null : mapRoom(), true);
   });
   addEventListener("resize", () => { if ($("#grip").getAttribute("aria-expanded") === "true") sizeMap(pullable() ? mapRoom() : null, true); });
+  $("#speedask").addEventListener("click", e => {             // the how-to for the speed line opens and closes on its question mark
+    const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+    e.currentTarget.setAttribute("aria-expanded", String(open));
+    $("#speedhelp").hidden = !open;
+    if (open) { const m = $("main"); m.scrollTo({ top: m.scrollHeight, behavior: calm.matches ? "auto" : "smooth" }); }   // it is the last thing in the panel: bring it into view
+  });
   $("#freeze").addEventListener("click", () => { if (liveNow() && run.replay) { frozen = !frozen; paint(); } });
   $("#overrule").addEventListener("click", e => {             // the runner has the last word
     if (!liveNow() || !run.timer.started() || performance.now() - overruled.at < 1500) return;
