@@ -644,7 +644,7 @@
   // On a phone, in Demo, the bar with the clock can be pulled down: the map gets most of the screen, so the pins of my own
   // run are easier to move. Pulling it up, or tapping the grip, brings the panel back.
   const pullable = () => document.body.dataset.view === "demo" && !wide.matches;
-  const mapRoom = () => Math.max(190, innerHeight - $(".clock").offsetHeight - $(".views").offsetHeight - 56);   // the tallest the map may get
+  const mapRoom = () => Math.max(190, $("main").clientHeight - $(".clock").offsetHeight);   // the tallest the map may get: down to the bar, which then sits on the tabs
   function sizeMap(px, settle) {
     const wrap = $(".mapwrap"), grip = $("#grip");
     if (px === null) wrap.style.removeProperty("height"); else wrap.style.height = Math.round(px) + "px";
