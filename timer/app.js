@@ -219,6 +219,7 @@
   function setView(name, quiet) {
     if (!VIEWS.includes(name) || STUDY) name = "run";
     document.body.dataset.view = name;
+    if (name !== "demo") sizeMap(null, false);              // a map pulled bigger in Demo goes back to its own size elsewhere
     if (!liveNow()) {                                         // before a run, the Run view shows this phone's own crossings and the Demo its own
       if (name === "run") useMemory("gps"); else if (name === "demo") useMemory("demo");
       if (name === "run" && !run && memory.length) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
@@ -640,6 +641,49 @@
     }
     if (document.body.dataset.view === "run") startGps(); else startReplay("first");
   });
+  // On a phone, in Demo, the bar with the clock can be pulled down: the map gets most of the screen, so the pins of my own
+  // run are easier to move. Pulling it up, or tapping the grip, brings the panel back.
+  const pullable = () => document.body.dataset.view === "demo" && !wide.matches;
+  const mapRoom = () => Math.max(190, innerHeight - $(".clock").offsetHeight - $(".views").offsetHeight - 56);   // the tallest the map may get
+  function sizeMap(px, settle) {
+    const wrap = $(".mapwrap"), grip = $("#grip");
+    if (px === null) wrap.style.removeProperty("height"); else wrap.style.height = Math.round(px) + "px";
+    grip.setAttribute("aria-expanded", String(px !== null));
+    grip.setAttribute("aria-label", px === null ? "Make the map bigger" : "Make the map smaller");
+    if (settle && chart) { chart.invalidateSize({ pan: false }); if (!liveNow()) Plan.fit(); }
+  }
+  let pull = null, pulledAt = -1e9;
+  const bar = $(".clock");
+  bar.addEventListener("pointerdown", e => {
+    if (!pullable() || e.target.closest("button:not(#grip)")) return;
+    pull = { id: e.pointerId, y: e.clientY, h: $(".mapwrap").offsetHeight, moved: false };
+    bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener("pointermove", e => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const dy = e.clientY - pull.y;
+    if (Math.abs(dy) > 6) pull.moved = true;
+    if (!pull.moved) return;
+    $(".mapwrap").style.height = Math.round(Math.max(150, Math.min(mapRoom(), pull.h + dy))) + "px";
+    if (chart) chart.invalidateSize({ pan: false });
+  });
+  const letFall = e => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const was = pull, wrap = $(".mapwrap");
+    pull = null;
+    if (!was.moved) return;                                   // a tap, not a pull: the grip's own click answers it
+    pulledAt = performance.now();
+    wrap.style.removeProperty("height");
+    const small = wrap.offsetHeight, room = mapRoom(), now = was.h + (e.clientY - was.y);
+    sizeMap(now > (small + room) / 2 ? room : null, true);    // it settles big or back at its own size, whichever is nearer
+  };
+  bar.addEventListener("pointerup", letFall);
+  bar.addEventListener("pointercancel", letFall);
+  $("#grip").addEventListener("click", () => {
+    if (!pullable() || performance.now() - pulledAt < 350) return;
+    sizeMap($("#grip").getAttribute("aria-expanded") === "true" ? null : mapRoom(), true);
+  });
+  addEventListener("resize", () => { if ($("#grip").getAttribute("aria-expanded") === "true") sizeMap(pullable() ? mapRoom() : null, true); });
   $("#freeze").addEventListener("click", () => { if (liveNow() && run.replay) { frozen = !frozen; paint(); } });
   $("#overrule").addEventListener("click", e => {             // the runner has the last word
     if (!liveNow() || !run.timer.started() || performance.now() - overruled.at < 1500) return;

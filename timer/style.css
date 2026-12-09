@@ -42,7 +42,7 @@ select{min-height:44px;width:100%;padding:0 12px;border:1px solid var(--line);bo
 .views button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--teal)}
 main{grid-row:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#C3CAD6 transparent}
 .panel{display:none;padding:18px 18px 36px;background:var(--white)}
-body[data-view=demo] #demo,body[data-view=why] #why{display:block}
+body[data-view=demo] #demopanel,body[data-view=why] #whypanel{display:block}   /* (not #demo and #why: the address would scroll to them) */
 
 /* ---------------------------------------------------------------- the stage: map and clock */
 .stage{position:sticky;top:0;z-index:1200;background:var(--paper)}
@@ -83,6 +83,13 @@ body:not(.has-map) #map{display:none}
 /* the clock, as a strip above Demo and Why on a phone */
 .clock{position:relative;z-index:1100;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 12px;
   padding:10px 14px;background:var(--white);box-shadow:0 1px 0 var(--line),0 8px 16px rgba(20,33,61,.07);transition:background .25s}
+/* on a phone, in Demo, the bar with the clock is pulled down to make the map bigger (to move the pins of my own run), and up again */
+#grip{display:none}
+@media (max-width:999px){
+  body[data-view=demo] .clock{touch-action:none;padding-top:20px}
+  body[data-view=demo] #grip{display:block;position:absolute;left:50%;top:0;transform:translateX(-50%);width:96px;height:24px;min-height:0;padding:0;border:0;border-radius:0;background:none;cursor:ns-resize}
+  body[data-view=demo] #grip::before{content:"";position:absolute;left:50%;top:8px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:#A9B3C1}
+}
 .status{grid-area:1/1;display:flex;align-items:center;gap:8px}
 .pill{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--panel);color:var(--grey);font-size:.8125rem;font-weight:700;
   white-space:nowrap;transition:background .2s,color .2s}
@@ -96,7 +103,7 @@ body:not(.has-map) #map{display:none}
 .onphone button{min-height:44px}
 body:not([data-view=run]) .onphone{display:none}
 /* the link for a study: only the run, no way into Demo or Why */
-body[data-study] .views,body[data-study] #demo,body[data-study] #why{display:none !important}
+body[data-study] .views,body[data-study] #demopanel,body[data-study] #whypanel{display:none !important}
 @media (max-width:999px){                                   /* on a phone the tab bar's room goes to the run */
   body[data-study]{grid-template-rows:minmax(0,1fr) 0}
   body[data-study][data-view=run] .clock{padding-bottom:calc(18px + env(safe-area-inset-bottom))}

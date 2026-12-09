@@ -42,6 +42,7 @@ The replays are made-up runs along a real road, Health Sciences Drive at Stony B
 
 **A run of your own.** Under the map is a line graph of the runner's speed, which you shape by hand:
 
+- On a phone, pull the bar with the clock down (or tap the grip on it) to give the map most of the screen while moving the pins; pull it up again for the panel.
 - The two ends of the run are the pins S and E on the map. On a phone they are dragged with a finger; with a mouse or a keyboard, *Set start* and *Set end* place them (the buttons are not shown on a touch screen). A pin stays where it is put, and the run starts and ends exactly at the pins: the way between them follows the streets (from OpenStreetMap's walking-route service) and walks from the pin to the road and from the road to the pin. It is a straight line when that service does not answer. *Play my run* waits until the way has been found, and is off while the two pins are less than 40 m or more than 6 km apart; the panel says which.
 - Each point on the line sets the speed from there on. Drag a point up and the runner is faster after it; drag it to zero and the runner stands still. Touch the line to add a point, and tap a point twice to remove it.
 - Dotted marks show when the runner reaches a traffic signal or a saved crossing, so a stop can be put there. A stop anywhere else does not pause the timer.
