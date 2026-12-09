@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#14213D">
 <title>Crossing-memory pause: run timer</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body data-state="ready" data-view="run">
 <h1 class="sr">Crossing-memory pause: a run timer that remembers the crossing</h1>
@@ -121,17 +121,17 @@
 
     <details class="about">
       <summary>What this app sends</summary>
-      <p>A GPS reading is used every 6 seconds. The street map is loaded from OpenStreetMap for the area on screen. When I stop at a place that is not saved, that one position is sent to OpenStreetMap’s Overpass service to ask whether traffic lights are within 35 m.</p>
+      <p>A GPS reading is used every 6 seconds. The street map is loaded from OpenStreetMap for the area on screen. When I stop at a place that is not saved, that one position is sent to OpenStreetMap’s Overpass service to ask which traffic lights are around. If no Overpass server answers, a small box around that position is asked from OpenStreetMap’s own server instead.</p>
       <p>For a run of my own, the start and end I pick are sent to OpenStreetMap’s route service to find the way along the streets, and once I work on that run its route is sent to Overpass to find the traffic lights along it. Nothing of this is sent when the page merely opens. Saved crossings stay in this browser. Map data © OpenStreetMap contributors.</p>
     </details>
   </section>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="engine.js?v=15"></script>
-<script src="demo.js?v=15"></script>
-<script src="plan.js?v=15"></script>
-<script src="visits.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="engine.js?v=16"></script>
+<script src="demo.js?v=16"></script>
+<script src="plan.js?v=16"></script>
+<script src="visits.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

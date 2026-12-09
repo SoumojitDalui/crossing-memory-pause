@@ -4,7 +4,8 @@
   "use strict";
   const { K, metres, reach, createTimer } = CrossingTimer, Demo = CrossingDemo, Plan = window.CrossingPlan, Visits = window.CrossingVisits;
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
-  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
+  const OSM_API = "https://api.openstreetmap.org/api/0.6/map.json";   // OpenStreetMap's own server, asked when no Overpass server answers
   const KEY = { gps: "crossing-memory.gps.v1", demo: "crossing-memory.demo.v1" };
   const GOOD_M = 40;                                          // a GPS position is used when it is accurate to this or better
   const VIEWS = ["run", "demo", "why"];
@@ -55,7 +56,29 @@
       return answer.elements;
     } finally { clearTimeout(timer); if (group) group.delete(stop); }
   }
-  const askAny = (query, group) => Promise.any(OVERPASS.map(url => askServer(url, query, group)));   // both servers are asked; the first real answer is used
+  const askAny = (query, group) => Promise.any(OVERPASS.map(url => askServer(url, query, group)));   // every server is asked; the first real answer is used
+  async function askOsm(p, radius, group) {                   // everything OpenStreetMap has in a small box around me; the lights are picked out of it
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 9000);
+    if (group) group.add(stop);
+    try {
+      const dLat = radius / 111195, dLon = dLat / Math.cos(p.lat * Math.PI / 180);
+      const box = [p.lon - dLon, p.lat - dLat, p.lon + dLon, p.lat + dLat].map(v => v.toFixed(6)).join(",");
+      const reply = await fetch(`${OSM_API}?bbox=${box}`, { signal: stop.signal });
+      if (!reply.ok) throw new Error("status " + reply.status);
+      const answer = await reply.json();
+      if (!Array.isArray(answer.elements)) throw new Error("no answer");
+      return answer.elements.filter(e => e.type === "node" && e.tags);
+    } finally { clearTimeout(timer); if (group) group.delete(stop); }
+  }
+  // The lights around a place. The Overpass servers are asked first; they are public and often busy, so if none has
+  // answered after 4 s, or all have failed, OpenStreetMap's own server is asked as well. The first real answer is used.
+  function askAround(p, radius, group) {
+    const query = `[out:json][timeout:10];node(around:${radius},${p.lat.toFixed(6)},${p.lon.toFixed(6)})["highway"~"^(traffic_signals|crossing)$"];out body;`;
+    const overpass = askAny(query, group);
+    const patience = new Promise(resolve => setTimeout(resolve, 4000));
+    const osm = Promise.race([overpass.then(() => new Promise(() => {}), () => null), patience]).then(() => askOsm(p, radius, group));
+    return Promise.any([overpass, osm]);
+  }
   function knownSignals(p) {                                  // a replay or a run of my own: where the lights around are already known
     if (kind !== "demo") return null;
     const known = Demo.SIGNALS.concat(Plan.signals().map(s => ({ lat: s.lat, lon: s.lon, tags: { highway: "traffic_signals" } })));
@@ -67,11 +90,14 @@
     const here = knownSignals(p);
     if (here) return here;
     // wide enough to take in the rest of the junction: lights within MAP_M of me, and those within JOIN_M of them, twice over
-    const query = `[out:json][timeout:10];node(around:${K.MAP_M + 2 * K.JOIN_M},${p.lat.toFixed(6)},${p.lon.toFixed(6)})["highway"~"^(traffic_signals|crossing)$"];out body;`;
-    try {
-      const nodes = await askAny(query, asking), signal = nearestSignal(nodes, p);
-      return { reached: true, source: "OpenStreetMap", signal, points: signal ? junction(nodes, signal) : [] };
-    } catch (e) { /* neither answered */ }
+    for (let attempt = 0; attempt < 3; attempt++) {           // a busy map service is asked again; the pause is counted back, so a late answer costs nothing
+      try {
+        const nodes = await askAround(p, K.MAP_M + 2 * K.JOIN_M, asking), signal = nearestSignal(nodes, p);
+        return { reached: true, source: "OpenStreetMap", signal, points: signal ? junction(nodes, signal) : [] };
+      } catch (e) { /* nothing answered this time */ }
+      if (!run || run.done) break;
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
     return { reached: false };
   }
 
