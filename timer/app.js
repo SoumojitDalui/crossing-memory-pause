@@ -149,9 +149,15 @@
     const right = c.right - wrap.left;
     return wrap.width - right >= 300 ? { tl: [right + 44, 44], br: [56, 56] } : { tl: [44, Math.min(wrap.height - 140, c.bottom - wrap.top + 30)], br: [44, 44] };
   }
-  function follow(at, animate) {
+  function follow(at, animate) {                              // a replay: the whole way is on screen, so only keep me inside it
     const f = freeArea();
     chart.panInside(at, { paddingTopLeft: f.tl, paddingBottomRight: f.br, animate });
+  }
+  function centre(at, animate) {                              // put me in the middle of the part of the map that is not under the clock
+    const f = freeArea(), size = chart.getSize(), zoom = Math.max(chart.getZoom(), 16);
+    const middle = L.point((f.tl[0] + size.x - f.br[0]) / 2, (f.tl[1] + size.y - f.br[1]) / 2);
+    const want = chart.project(L.latLng(at), zoom).subtract(middle.subtract(size.divideBy(2)));
+    chart.setView(chart.unproject(want, zoom), zoom, { animate });
   }
   function fit(points) {
     if (!chart || points.length < 2) return;
@@ -200,7 +206,7 @@
     drawn.line.addLatLng(at);
     drawn.last = at;
     drawn.me.setLatLng(at).bringToFront();
-    if (drawn.follow) follow(at, run.source === "gps");
+    if (drawn.follow) { if (run.source === "gps") centre(at, true); else follow(at, false); }   // on a run of my own the map moves with me
   }
   function mapTag(p, text, kindOfTag) {                       // a label on the map where the timer decided something
     if (!chart || !p) return;
@@ -222,7 +228,7 @@
     $("main").scrollTop = 0;
     planLayer(); paint();
     requestAnimationFrame(() => {                             // the map and the graph take their new size
-      if (chart) { chart.invalidateSize(); if (run && !run.done && drawn.last && drawn.follow) follow(drawn.last, false); }
+      if (chart) { chart.invalidateSize(); if (run && !run.done && drawn.last && drawn.follow) { if (run.source === "gps") centre(drawn.last, false); else follow(drawn.last, false); } }
       Plan.redraw();
     });
   }
@@ -653,7 +659,7 @@
     paint();
   });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
-  $("#recenter").addEventListener("click", () => { drawn.follow = true; $("#recenter").hidden = true; if (drawn.last) follow(drawn.last, true); });
+  $("#recenter").addEventListener("click", () => { drawn.follow = true; $("#recenter").hidden = true; if (drawn.last) centre(drawn.last, true); });
   $$(".views button").forEach(b => b.addEventListener("click", () => setView(b.dataset.go)));
   $$("[data-replay]").forEach(b => b.addEventListener("click", () => startReplay(b.dataset.replay)));
   $("#playplan").addEventListener("click", startPlanned);
