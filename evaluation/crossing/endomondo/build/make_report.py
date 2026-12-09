@@ -253,7 +253,7 @@ p("Soumojit Dalui  ·  Stony Brook University  ·  CSE 518 Human–Computer Inte
 _tw, _th = ImageReader(str(HERE / "figures" / "fig-teaser.png")).getSize()
 figure("fig-teaser.png", WIDTH * _th / _tw,
        "Figure 1. The timers read 12:00 on arrival. The displays show their readings when the light turns green, before the walk across. "
-       "GPS results use rounded medians from replay. ¹The manual pause uses a modeled tap time.")
+       "GPS results use rounded medians from replay. ¹The manual pause uses a modeled tap time. The photographs are generated images.")
 story.append(Paragraph("Abstract", H2))
 p("A run timer keeps counting while the runner waits at a red light, so the wait ends up in the average run time. This project "
   "proposes a timer that remembers the crossings where previous runners have stopped, counts the wait from the moment "
@@ -1191,7 +1191,8 @@ check = MY_CHECK or ('<font color="#A74322"><i>[Before submitting: add one sente
                      "revised the AI-generated material.]</i></font>")
 p("<b>AI usage statement.</b> I used OpenAI Codex (desktop app, model gpt-6.2-astra) in the early stages and "
   "Anthropic Claude Code (Claude Fable 5.2) for the rest of this project. They searched for datasets, wrote the "
-  "scanning and scoring code and the app, ran the analysis, and drafted the slides, the video and this report. The five language "
+  "scanning and scoring code and the app, ran the analysis, and drafted the slides, the video and this report. The three "
+  "photographs in Figure 1 are generated images, made with OpenAI ChatGPT. The five language "
   "models under test (Gemma 3 27B, Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and Mistral Small 24B, run with Ollama) wrote "
   "none of the project. The project idea, the choice of public "
   "recordings and performance models over a user study, the design in which memory only flags a likely stop and motion "
