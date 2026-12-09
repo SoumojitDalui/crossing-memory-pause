@@ -484,7 +484,7 @@
       || "";                                                  // the Run view gives no instructions before a run: the three buttons are explained in Why
     else if (state === "locating") line = run.accuracy !== null && run.accuracy > GOOD_M ? `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`
       : run.lost ? "No position yet. Check that location is on, and move to open sky." : "Looking for your position…";
-    else if (state === "ended") line = (problem && problem.text) || (run.source === "gps" ? "Run ended." : run.planned ? "My run ended." : "Replay ended.");
+    else if (state === "ended") line = (problem && problem.text) || "";   // the pill already says "Run ended"
     else if (state === "paused" && v.overdue) line = "No good GPS reading. The timer counts on until one shows I am still here.";
     else if (gps && run.accuracy !== null && run.accuracy > GOOD_M) line = `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`;
     else if (gps && run.lost) line = "GPS signal lost. Waiting for it to come back.";
