@@ -442,13 +442,13 @@ h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
     <div class="beat wide">
   <div class="txt">
    <div class="say m">
-    <div class="kicker">How I tested it</div>
+    <div class="kicker">On-paper evaluation · replaying recorded runs</div>
     <h2 class="reveal">Every way of pausing, replayed on the same recorded stops.</h2>
     <p class="sub reveal" style="--d:150"><b>What I measure:</b> how many seconds of the wait are still counted when I stop, and the share of stops missed and of run-throughs paused by mistake.</p>
    </div>
    <div class="say a">
-    <div class="kicker">The answer</div>
-    <h2 class="reveal">At a saved crossing, my timer loses the least at a typical red light: <span data-f="t_armed"></span> s, against <span data-f="hand2"></span> s by hand, <span data-f="t_gps"></span> s for a GPS pause and <span data-f="llm_avg"></span> s on average for the language models.</h2>
+    <div class="kicker">On-paper evaluation · the answer</div>
+    <h2 class="reveal">On paper, at a saved crossing, my timer loses the least at a typical red light: <span data-f="t_armed"></span> s, against <span data-f="hand2"></span> s by hand, <span data-f="t_gps"></span> s for a GPS pause and <span data-f="llm_avg"></span> s on average for the language models.</h2>
     <p class="sub reveal" style="--d:150"><b>Why:</b> it knows the crossing, so it starts counting when I arrive and takes the whole wait back. My hand or a GPS pause only reacts after I have already stopped. It still misses <span data-f="e_mine_rate"></span> of stops. This is with crossings shared between runners. With only my own, the first stop at a crossing is not helped: a typical stop leaves <span data-f="own_typical"></span> s, and a back-dated GPS pause leaves less over all stops.</p>
    </div>
   </div>
@@ -468,9 +468,9 @@ h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
     </div>
   </div>
   <div class="rsteps">
-    <div data-stop data-slide="3" data-state="method" data-note="How did I test it? I took public Endomondo runs and found every visit to a signalized crossing: about fourteen and a half thousand visits, seven hundred and seventy of them stops. Then I replayed every way of pausing on those same stops. Only one thing changes: the way of pausing. I measure three things: the seconds of the wait still counted, the stops missed, and the run-throughs paused by mistake. Pausing by hand I estimated with the keystroke-level model and Fitts' law."></div>
+    <div data-stop data-slide="3" data-state="method" data-note="First, an on-paper evaluation: does the model work on recorded runs? I took public Endomondo runs and found every visit to a signalized crossing: about fourteen and a half thousand visits, seven hundred and seventy of them stops. Then I replayed every way of pausing on those same stops. Only one thing changes: the way of pausing. I measure three things: the seconds of the wait still counted, the stops missed, and the run-throughs paused by mistake. Pausing by hand I estimated with the keystroke-level model and Fitts' law."></div>
     <div data-stop data-slide="3" data-state="charts" data-note="Here is what I found. On the left, the seconds of the wait still counted: left running, the timer keeps all twenty-four seconds of a typical stop; the five language models keep twelve to twenty-four; a GPS pause keeps fifteen, pausing by hand seven, a GPS pause that takes the wait back three, and my timer zero. On the right, the mistakes: my timer misses seven percent of the stops, and pauses about six percent of run-throughs by mistake; a GPS pause is wrong on about eight percent. Mistakes when pausing by hand were not measured."></div>
-    <div data-stop data-slide="3" data-state="result" data-note="So, the answer: at a crossing it has saved, my timer loses the least at a typical red light. Zero seconds, against seven by hand, fifteen for a GPS pause, and twenty on average for the language models. Why: it knows the crossing, so it starts counting the moment I arrive and takes the whole wait back, where my hand or a GPS pause only reacts after I have already stopped. It still misses about one stop in fourteen. One limit: this is with crossings shared between runners. My app keeps only my own, so the first stop at a crossing is not helped. Then a typical stop leaves three seconds, and over all stops a GPS pause that takes the wait back leaves less on the clock, though it pauses more by mistake."></div>
+    <div data-stop data-slide="3" data-state="result" data-note="So, the answer on paper: at a crossing it has saved, my timer loses the least at a typical red light. Zero seconds, against seven by hand, fifteen for a GPS pause, and twenty on average for the language models. Why: it knows the crossing, so it starts counting the moment I arrive and takes the whole wait back, where my hand or a GPS pause only reacts after I have already stopped. It still misses about one stop in fourteen. One limit: this is with crossings shared between runners. My app keeps only my own, so the first stop at a crossing is not helped. Then a typical stop leaves three seconds, and over all stops a GPS pause that takes the wait back leaves less on the clock, though it pauses more by mistake."></div>
     <div data-stop data-slide="3" data-state="thanks" data-note="Thank you. Questions?"></div>
   </div>
 </section>

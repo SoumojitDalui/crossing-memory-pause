@@ -980,10 +980,10 @@ p("The waits, however, are not random. Runners stop at the same lights week afte
   "stop, take the whole wait back out. If the light is green and the runner runs through, nothing is taken off. This "
   "paper calls it the <b>crossing-memory pause</b> (Figure 1).")
 p("The paper asks one question: <i>can a timer that remembers crossings leave less of a red-light wait on the clock than "
-  "the ways runners pause today, without pausing runners who run through?</i> Two studies answer it. Study 1 replays "
-  "recorded GPS runs, where every way of pausing meets the same stops, and asks what the memory costs when it starts "
-  "empty. Study 2 takes the app to a real traffic light, with runners, against Strava, Nike Run Club and pausing by "
-  "hand. The paper makes three contributions:")
+  "the ways runners pause today, without pausing runners who run through?</i> Two studies answer it. Study 1 is an "
+  "on-paper evaluation: it replays recorded GPS runs, where every way of pausing meets the same stops, and asks what "
+  "the memory costs when it starts empty. Study 2 is the actual evaluation: it takes the app to a real traffic light, "
+  "with runners, against Strava, Nike Run Club and pausing by hand. The paper makes three contributions:")
 for _c in [
     "<b>A design</b> for pausing a run timer that acts on where the runner is, not only on how fast, with the reason "
     "for each of its choices (Section 3).",
@@ -1067,7 +1067,7 @@ figure("fig-app.png", WIDTH * APP_FIG,
        "Figure 3. The app, paused at a crossing it saved on an earlier visit. The wait is counted from the arrival and "
        "taken off the time.", scale=0.52)
 
-h1("Study 1: Replaying recorded runs")
+h1("Study 1: On-paper evaluation with recorded runs")
 p("The first study asks the question on runs that already happened, where every way of pausing can meet exactly the "
   "same stops.")
 table(*KEPT["Table 1"], "Table 1. Keystroke-level estimate of one pause by hand. That much of each wait is counted before the pause lands.")
@@ -1150,7 +1150,7 @@ if STUDY:
     _E = STUDY["error_s"]; _S = STUDY["wait_left_s"]
     _closer = sum(a < b for a, b in zip(_E["app"]["by_runner"], _E["nike"]["by_runner"]))
     _over = sorted(-x for x in _S["app"]["by_runner"] if x < 0)                 # runs where the app took off more than the wait
-    h1("Study 2: Runners at a real traffic light")
+    h1("Study 2: Actual evaluation with runners at a real light")
     if STUDY["placeholder"]:
         box('<font color="#A74322"><b>Placeholder values.</b> The experiment has not been run yet. Every number in this '
             "section, and Figure 5, is made up to show the layout, and will be replaced by the measured runs.</font>")

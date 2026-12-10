@@ -32,7 +32,7 @@ Runners deal with this in three ways today, and each fails differently. Leaving 
 
 The waits, however, are not random. Runners stop at the same lights week after week, and different runners stop at the same busy junctions. A timer that remembers the crossings where previous runners have stopped does not need to wait for proof. It can start counting the moment the runner arrives at such a crossing and, if the runner does stop, take the whole wait back out. If the light is green and the runner runs through, nothing is taken off. This paper calls it the \textbf{crossing-memory pause} (Figure 1).
 
-The paper asks one question: \emph{can a timer that remembers crossings leave less of a red-light wait on the clock than the ways runners pause today, without pausing runners who run through?} Two studies answer it. Study 1 replays recorded GPS runs, where every way of pausing meets the same stops, and asks what the memory costs when it starts empty. Study 2 takes the app to a real traffic light, with runners, against Strava, Nike Run Club and pausing by hand. The paper makes three contributions:
+The paper asks one question: \emph{can a timer that remembers crossings leave less of a red-light wait on the clock than the ways runners pause today, without pausing runners who run through?} Two studies answer it. Study 1 is an on-paper evaluation: it replays recorded GPS runs, where every way of pausing meets the same stops, and asks what the memory costs when it starts empty. Study 2 is the actual evaluation: it takes the app to a real traffic light, with runners, against Strava, Nike Run Club and pausing by hand. The paper makes three contributions:
 
 \par\smallskip\noindent\hangindent=1.4em\hangafter=1 • \textbf{A design} for pausing a run timer that acts on where the runner is, not only on how fast, with the reason for each of its choices (Section 3).\par
 
@@ -98,7 +98,7 @@ The rule runs as a single web page on the phone, with no server and no account (
   \Description{The app, paused at a crossing it saved on an earlier visit. The wait is counted from the arrival and taken off the time.}
 \end{figure}
 
-\section{Study 1: Replaying recorded runs}
+\section{Study 1: On-paper evaluation with recorded runs}
 
 The first study asks the question on runs that already happened, where every way of pausing can meet exactly the same stops.
 
@@ -176,7 +176,7 @@ The app on one phone has only its own runner’s memory, and it starts empty, so
 
 A second benchmark checks this where most crossings see no stops at all. It takes the crossings from the map instead of from where runs stopped: 4,218 crossings, at 77\% of which no run ever stopped, with 2,931 stops and 88,465 run-throughs (Table 3). Its last column adds the wait left on at stops to the running taken off by mistake. With pooled memory the timer has the least error of all. With one runner’s own memory it is level with the back-dated GPS pause, because it never pauses at 23\% of stops. Later visits are where memory pays: at crossings the runner’s own timer had already saved, it leaves 0 s at a typical stop and 2.0 s on average, against 3 s and 4.2 s for the back-dated GPS pause, with fewer pauses by mistake (7.6\% against 8.3\%).
 
-\section{Study 2: Runners at a real traffic light}
+\section{Study 2: Actual evaluation with runners at a real light}
 
 \begin{figure*}[t]
   \centering

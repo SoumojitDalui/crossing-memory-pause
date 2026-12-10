@@ -62,7 +62,7 @@ ASIDE = {
 }
 
 FIELD_NOTE = (
-    f"Last, I tested it with runners at a real traffic light. {STUDY['runners']} runners each ran through the same light "
+    f"Then the actual evaluation, with runners at a real traffic light. {STUDY['runners']} runners each ran through the same light "
     "four times, once with each way of pausing, in a balanced order, and I timed the real wait at the curb with a "
     f"stopwatch. Pausing by hand was off by about {E['hand']['mean']:.0f} seconds, almost what the keystroke-level model "
     f"predicted. Strava’s automatic pause was off by about {E['strava']['mean']:.0f}. Nike Run Club came close, about "

@@ -1,4 +1,4 @@
-"""Write the field-test slide in the story's own look: the study with runners, as one page to photograph.
+"""Write the actual-evaluation slide in the story's own look: the study with runners, as one page to photograph.
 
     python3 evaluation/crossing/endomondo/build/field_slide.py OUT.html
 
@@ -31,7 +31,7 @@ def bar(label, key):
 
 
 ticks = "".join(f'<span style="left:{100 * t / XMAX:.1f}%">{t} s</span>' for t in range(0, int(XMAX) + 1, 2))
-page = f"""<!doctype html><html><head><meta charset="utf-8"><title>Field test</title><style>
+page = f"""<!doctype html><html><head><meta charset="utf-8"><title>Actual evaluation</title><style>
 :root{{--ink:#14213D;--teal:#0E7C7B;--amber:#D9730D;--grey:#5B6472;--soft:#C9CED6;--panel:#F3F5F8;--paper:#FBFBFC;--grid:#E4E8ED}}
 body{{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}}
 .slide{{width:1600px;height:900px;box-sizing:border-box;padding:84px 120px 0}}
@@ -53,7 +53,7 @@ h2{{font-size:42px;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px;max-wi
 .foot{{position:absolute;left:120px;right:120px;bottom:52px;font-size:16px;color:var(--grey);line-height:1.5}}
 .foot b{{color:var(--ink)}}
 </style></head><body><div class="slide" style="position:relative">
-<div class="kicker">Field test · {ST['runners']} runners at a real traffic light</div>
+<div class="kicker">Actual evaluation · {ST['runners']} runners at a real traffic light</div>
 <h2>With runners, my timer’s error was too small to measure.</h2>
 <p class="sub">Each runner ran through the same mapped light four times, once with each way of pausing, in a Latin-square
 order. An observer timed the real wait at the curb with a stopwatch.</p>
