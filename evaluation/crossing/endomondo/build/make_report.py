@@ -1015,8 +1015,8 @@ p("Four choices shape the timer. Each answers a way in which the current pauses 
 figure("fig-model.png", WIDTH * 754 / 1260,
        "Figure 2. The rule as a diagram: what comes in, what the timer keeps, and what it decides.", scale=0.68)
 h2("Act on arrival, not on proof",
-   "A GPS pause needs two slow readings before it believes a stop. With a reading about every six seconds, a good part "
-   "of a typical wait is gone by then. Knowing the crossing lets the timer start counting the moment the runner arrives, "
+   "A GPS pause needs two slow readings before it believes a stop, so part of the wait is already on the clock by "
+   "then. Knowing the crossing lets the timer start counting the moment the runner arrives, "
    "before there is any evidence of a stop. Acting early costs nothing when the guess is wrong: if the runner runs "
    "through, the count is simply dropped.")
 h2("Pause only where the wait is forced",
