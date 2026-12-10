@@ -2,8 +2,9 @@
 
     python3 evaluation/study/study.py
 
-Reads runs.csv next to this file: one row per run, with the real wait at the light (stopwatch) and the time the app took
-off the clock. Writes study-summary.json and the report's figure, crossing/endomondo/build/figures/fig-study.png (the
+Reads runs-to-fill.csv next to this file once every run in it is filled in: the real wait at the light and the time from
+start to end (both from the stopwatch), and the run time the app shows. The time an app took off is start to end minus
+its run time. Until the sheet is complete, the placeholder runs.csv is used instead. Writes study-summary.json and the report's figure, crossing/endomondo/build/figures/fig-study.png (the
 figure needs matplotlib; the numbers do not).
 
 While runs.csv starts with a line saying PLACEHOLDER, the summary is marked as a placeholder and the report says so on
@@ -63,10 +64,35 @@ def sd(xs):
     return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
 
 
-def main():
+def seconds(text):
+    """'1:12', '72' or '72.5' as seconds."""
+    text = text.strip()
+    if ":" in text:
+        parts = [float(x) for x in text.split(":")]
+        return sum(v * 60 ** (len(parts) - 1 - i) for i, v in enumerate(parts))
+    return float(text)
+
+
+def read_runs():
+    """The filled-in sheet if it is complete, else the placeholder runs; with taken_off_s worked out."""
+    sheet = HERE / "runs-to-fill.csv"
+    if sheet.exists():
+        rows = list(csv.DictReader(sheet.read_text().splitlines()))
+        done = [r for r in rows if r["real_wait_s"].strip() and r["start_to_end"].strip() and r["app_time"].strip()]
+        if rows and len(done) == len(rows):
+            for r in rows:
+                r["taken_off_s"] = seconds(r["start_to_end"]) - seconds(r["app_time"])
+                r["real_wait_s"] = seconds(r["real_wait_s"])
+            return rows, False
+        if done:
+            print(f"runs-to-fill.csv: {len(done)} of {len(rows)} runs filled in; using the placeholder values until all are")
     lines = (HERE / "runs.csv").read_text().splitlines()
     placeholder = any(line.startswith("#") and "PLACEHOLDER" in line.upper() for line in lines)
-    rows = list(csv.DictReader(line for line in lines if line.strip() and not line.startswith("#")))
+    return list(csv.DictReader(line for line in lines if line.strip() and not line.startswith("#"))), placeholder
+
+
+def main():
+    rows, placeholder = read_runs()
     left = {}                                               # left[runner][condition] = wait left on the clock, seconds
     for r in rows:
         assert r["condition"] in NAMES, r
