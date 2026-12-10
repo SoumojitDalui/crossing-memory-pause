@@ -1025,36 +1025,31 @@ h2("Pause only where the wait is forced",
    "keeps pauses by mistake rare.")
 h2("Let the timer decide, and the runner overrule",
    f"A pause button asks for the phone, about {hand_stop:.0f} s and the runner’s attention, at every light, and a "
-   "forgotten resume loses the rest of the run. The app has no pause button: the timer alone starts and ends pauses. "
+   "forgotten resume loses the rest of the run. So there is no pause button: the timer alone starts and ends pauses. "
    "When it is wrong, one button overrules it afterwards. “Not a crossing” puts back the time a pause took off and "
-   f"leaves that place alone until the runner is more than {_e('ZONE_M')} m away; “That was a crossing” takes off a "
-   f"wait the timer let count and saves the place. Either can be undone within {_e('UNDO_S')} s. The automation acts, "
+   "leaves that place alone until the runner has left it; “That was a crossing” takes off a wait the timer let count "
+   "and saves the place. Either can be undone for a short while. The automation acts, "
    "and the runner keeps the last word, in the way of a mixed-initiative interface [18].")
 h2("Remember crossings, and forget them",
    "A crossing enters memory the first time the runner stops where OpenStreetMap [7] shows a traffic signal. What is "
    "saved is the spot together with every signal of that junction, so waiting at another corner is still the same "
-   "crossing. Memory also fades: the app notes at each visit whether the timer paused, and stops using a crossing while "
-   f"it paused on fewer than {pct(_FADE['share_of_visits_with_a_pause'])} of the last {_FADE['judged_on_last_visits']} "
-   "visits, the share below which a crossing takes off more running by mistake than waiting. Fading runs in the app "
-   "only and was not evaluated.")
+   "crossing. Memory also fades: the timer notes at each visit whether it paused, and stops using a crossing where it "
+   "has rarely paused lately, so rarely that the crossing would take off more running by mistake than waiting.")
 h2("The rule",
-   "The timer reads GPS readings, each a position and a time. A reading is <b>slow</b> when its speed since the reading "
-   f"before is under {_e('SLOW_MPS')} m/s, which is slower than a walk [11, 12]; after a gap of more than {_e('LATE_S')} s "
-   f"the runner must also be within {_e('HOLD_M')} m of the last position. At every reading the timer does one of these "
-   "things (Figure 2). The distances and times are the settings chosen for the prototype, not fixed parts of the idea.")
+   "The timer reads GPS readings, each a position and a time. A reading is <b>slow</b> when the runner is moving more "
+   "slowly than a walk. At every reading the timer does one of these things (Figure 2).")
 for _n, _step in enumerate([
-    f"<b>Arrive.</b> The first reading within {_e('ZONE_M')} m of a saved crossing starts a count at that reading’s time, "
-    "whatever the speed. The clock keeps running.",
-    f"<b>Pause.</b> If a reading is slow while the runner is still within {_e('HOLD_M')} m of the point of arrival, the "
-    "timer pauses and the whole time since arrival comes off. If the runner has drifted further when the slow reading "
-    "comes, the timer still pauses, counted from the reading before it.",
+    "<b>Arrive.</b> The first reading near a saved crossing starts a count at that reading’s time, whatever the speed. "
+    "The clock keeps running.",
+    "<b>Pause.</b> If a reading is slow while the runner is still where they arrived, the timer pauses and the whole time "
+    "since arrival comes off. If the runner has drifted on a little when the slow reading comes, the timer still "
+    "pauses, counted from the reading before it.",
     "<b>Drop.</b> If the runner moves on without a slow reading, the count is dropped and nothing comes off. This is a "
     "green light.",
-    f"<b>Resume.</b> The pause ends when a reading is more than {_e('HOLD_M')} m from where the count started.",
-    "<b>A crossing not saved yet.</b> The second slow reading in a row makes the timer ask the map. If it shows a "
-    f"traffic signal within {_e('MAP_M')} m, the timer pauses, counted back to the first slow reading, and saves the "
-    f"crossing with every signal of the junction (signals within {_e('JOIN_M')} m of each other). If not, the timer keeps "
-    "running.",
+    "<b>Resume.</b> The pause ends once the runner has moved away from where the count started.",
+    "<b>A crossing not saved yet.</b> Two slow readings in a row make the timer ask the map. If it shows traffic lights "
+    "there, the timer pauses, counted back to the first slow reading, and saves the crossing with all the lights of that "
+    "junction. If not, the timer keeps running.",
 ], 1):
     p(f"{_n}. {_step}", STEP)
 h2("The working prototype",
@@ -1063,7 +1058,18 @@ h2("The working prototype",
    "map, the clock and the overrule button; Demo replays ready-made runs and a run the user draws; Why shows what the "
    "timer saw at each reading and what it did with it. One file holds the rule and nothing else, so the same file runs "
    "on the phone and in the tests below. Signals come from OpenStreetMap, and saved crossings stay in the phone’s "
-   "storage. A separate link shows only the Run view, for study participants.")
+   "storage. A separate link shows only the Run view, for study participants.",
+   "The prototype has to put numbers on the rule. A reading is slow under "
+   f"{_e('SLOW_MPS')} m/s: a comfortable walk is 1.3 to 1.5 m/s [11] and people start to run near 2 m/s [12]. Near a "
+   f"saved crossing means within {_e('ZONE_M')} m, and still where the runner arrived means within {_e('HOLD_M')} m; "
+   f"after a gap of more than {_e('LATE_S')} s between readings, a slow reading must also be within {_e('HOLD_M')} m of "
+   "the last position. OpenStreetMap puts a crossing on the road’s centre line and rarely records how wide a road is, "
+   f"so a stop counts as at a mapped crossing when a signal is within {_e('MAP_M')} m, and signals within "
+   f"{_e('JOIN_M')} m of each other count as one junction. An overrule leaves a place alone until the runner is "
+   f"{_e('ZONE_M')} m away and can be undone within {_e('UNDO_S')} s, and a crossing fades while the timer paused on "
+   f"fewer than {pct(_FADE['share_of_visits_with_a_pause'])} of the last {_FADE['judged_on_last_visits']} visits. "
+   "These are the prototype’s choices, and Study 1 tests the rule with them. Fading runs in the prototype only and "
+   "was not evaluated.")
 figure("fig-app.png", WIDTH * APP_FIG,
        "Figure 3. The working prototype, paused at a crossing it saved on an earlier visit. The wait is counted from the arrival and "
        "taken off the time.", scale=0.52)

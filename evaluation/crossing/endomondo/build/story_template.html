@@ -371,13 +371,13 @@ h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
 
     <g class="pg" data-oy="200"><rect class="pbox prior" x="466" y="46" width="330" height="94" rx="14"/>
       <text class="pk" x="486" y="74" style="fill:#D9730D">FROM MEMORY AND THE MAP</text><text class="pt" x="486" y="102">Is this a saved crossing?</text>
-      <text class="ps lv2" data-at="5" x="486" y="126">the map shows signals within 35 m</text></g>
+      <text class="ps lv2" data-at="5" x="486" y="126">or the map shows traffic lights here</text></g>
     <g class="pg" data-oy="300"><rect class="pbox" x="466" y="256" width="330" height="74" rx="14"/>
       <text class="pk" x="486" y="284">FROM THE SPEED</text><text class="pt" x="486" y="312">Is this reading slow?</text>
-      <text class="pt lv2" data-at="3" x="676" y="312"><tspan class="var">v</tspan> &lt; <tspan data-f="slow"></tspan> m/s <tspan class="sym lv3" dy="-5">†</tspan> <tspan class="sym lv3">‡</tspan></text></g>
+      </g>
     <g class="pg" data-oy="500"><rect class="pbox" x="466" y="514" width="330" height="102" rx="14"/>
       <text class="pk" x="486" y="542">FROM THE POSITION</text><text class="pt" x="486" y="570">Have I moved away?</text>
-      <text class="ps lv2" data-at="6" x="486" y="598">more than <tspan data-f="hold"></tspan> m away</text></g>
+      <text class="ps lv2" data-at="6" x="486" y="598">away from where I stopped</text></g>
 
     <path class="pa" d="M796,93 H826 V200 H852" data-od="M796,237 H826 V318 H852"/>
     <path class="pa" d="M796,281 H852" data-od="M796,346 H852"/>
@@ -390,7 +390,7 @@ h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
     <g class="pg" data-oy="300"><rect class="pbox dark" x="856" y="150" width="300" height="198" rx="14"/>
       <text class="pk" x="876" y="178" style="fill:#9FD8D3">DECISION</text><text class="pt" x="876" y="206" style="fill:#fff">Pause</text>
       <rect class="lv2" data-at="4" x="866" y="222" width="280" height="40" rx="10" fill="#27365A"/>
-      <text class="ps lv2" data-at="4" text-anchor="middle" x="1006" y="247" style="fill:#fff">saved crossing within <tspan data-f="zone"></tspan> m, low speed</text>
+      <text class="ps lv2" data-at="4" text-anchor="middle" x="1006" y="247" style="fill:#fff">at a saved crossing, low speed</text>
       <text class="ps lv2" data-at="4" x="1006" y="283" text-anchor="middle" style="fill:#9FD8D3;font-weight:bold">or</text>
       <rect class="lv2" data-at="4" x="866" y="294" width="280" height="40" rx="10" fill="#27365A"/>
       <text class="ps lv2" data-at="4" text-anchor="middle" x="1006" y="319" style="fill:#fff">crossing on the map, low speed twice</text></g>
@@ -418,22 +418,18 @@ h2{font-size:clamp(24px,2.5vw,44px);line-height:1.12;letter-spacing:-.01em}
       <text class="ps" x="98" y="609" style="fill:#D9730D;font-weight:bold">memory if the map shows a crossing</text></g>
   </svg>
     <div class="legend">
-      <p class="lv2" data-at="3"><b>Variables.</b> <i>v</i>: speed between the last two GPS points.</p>
-      <div class="lv3" data-at="3"><p><b>Sources.</b></p>
-      <ul>
-        <li class="lv3" data-at="5"><span class="sym">*</span> Signalized crossings: OpenStreetMap contributors, crossing tags.</li>
-        <li><span class="sym">†</span> A comfortable walk is 1.3 to 1.5 m/s: Bohannon, “Comfortable and maximum walking speed of adults aged 20–79 years”, <i>Age and Ageing</i>, 1997.</li>
-        <li><span class="sym">‡</span> People change from walking to running near 2 m/s: Hreljac, “Preferred and energetically optimal gait transition speeds in human locomotion”, <i>Medicine and Science in Sports and Exercise</i>, 1993.</li>
-      </ul></div>
+      <p class="lv2" data-at="3"><b>Slow</b> means moving more slowly than a walk. The distances and speeds are settings of
+      the prototype, not part of the idea.</p>
+      <div class="lv3" data-at="5"><p><b>Source.</b> <span class="sym">*</span> Traffic lights: OpenStreetMap contributors, crossing tags.</p></div>
     </div>
   </div>
   <div class="msteps">
     <div data-stop data-slide="2" data-level="1" data-note="Here is how my timer works. On the left is what comes in: the crossings saved in memory, the map, and the GPS point from the device. In the middle is what they tell the timer: is this a saved crossing, is this reading slow, have I moved away. On the right is the timer itself. It is running. Memory and a slow reading decide when to pause. While it is paused it keeps checking every GPS point, and only when I have moved away does it run again, with the wait taken off the total."></div>
     <div data-stop data-slide="2" data-level="2" data-note="First, the device. It gives a GPS point: a position and a time."></div>
-    <div data-stop data-slide="2" data-level="3" data-note="From two points I get the speed. Is this reading slow? Slow means under one metre per second. Below that I am not running; even a walk is faster."></div>
-    <div data-stop data-slide="2" data-level="4" data-note="That goes to the pause decision. It has two cases, and both are at a crossing. If this is a saved crossing within thirty metres and the speed is low, pause. Or, if the map shows a crossing here that is not saved yet, and the speed is low at two points in a row, pause. Anywhere else the timer keeps running, and nothing is taken off."></div>
-    <div data-stop data-slide="2" data-level="5" data-note="Now the timer is paused, and the wait is taken off from the moment I arrived, so the seconds it took to decide are not counted. The place where I stopped goes to memory: OpenStreetMap is asked whether there are signals within thirty-five metres, and if so the crossing is saved, together with the lights of that junction, ready for next time."></div>
-    <div data-stop data-slide="2" data-level="6" data-note="To resume, it checks from the position whether I have moved away, more than twelve metres. If not yet, the timer stays paused. Once I have, the timer is running again."></div>
+    <div data-stop data-slide="2" data-level="3" data-note="From two points I get the speed. Is this reading slow? Slow means slower than a walk: below that I am not running."></div>
+    <div data-stop data-slide="2" data-level="4" data-note="That goes to the pause decision. It has two cases, and both are at a crossing. If I am at a saved crossing and the speed is low, pause. Or, if the map shows a crossing here that is not saved yet, and the speed is low at two points in a row, pause. Anywhere else the timer keeps running, and nothing is taken off."></div>
+    <div data-stop data-slide="2" data-level="5" data-note="Now the timer is paused, and the wait is taken off from the moment I arrived, so the seconds it took to decide are not counted. The place where I stopped goes to memory: OpenStreetMap is asked whether there are traffic lights there, and if so the crossing is saved, together with the lights of that junction, ready for next time."></div>
+    <div data-stop data-slide="2" data-level="6" data-note="To resume, it checks from the position whether I have moved away from where I stopped. If not yet, the timer stays paused. Once I have, the timer is running again."></div>
   </div>
 </section>
 
