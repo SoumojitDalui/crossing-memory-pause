@@ -135,9 +135,13 @@
     let loaded = 0, failed = 0;
     tiles.on("tileload", () => { loaded += 1; if (notes.tiles) mapNote("tiles", null); });
     tiles.on("tileerror", () => { failed += 1; if (!loaded && failed >= 3) mapNote("tiles", "The street map is not loading. Check the connection. The route is still drawn."); });
-    drawn = { saved: L.layerGroup().addTo(chart), route: L.layerGroup().addTo(chart), me: null, line: null, lineKind: null, last: null, follow: true };
+    drawn = { saved: L.layerGroup().addTo(chart), route: L.layerGroup().addTo(chart), here: L.layerGroup().addTo(chart),
+      me: null, line: null, lineKind: null, last: null, follow: true };
     chart.on("dragstart", () => {                             // I moved the map myself: it stops following me until I ask
-      if (!run || run.done) return;
+      if (!run || run.done) {                                 // before a run: the dot stays, the map stops moving with it
+        if (here.fix && document.body.dataset.view === "run") { here.follow = false; $("#recenter").hidden = false; }
+        return;
+      }
       drawn.follow = false; $("#recenter").hidden = false;
     });
     mapSaved();
@@ -221,8 +225,11 @@
     if (name !== "demo") sizeMap(null, false);              // a map pulled bigger in Demo goes back to its own size elsewhere
     if (!liveNow()) {                                         // before a run, the Run view shows this phone's own crossings and the Demo its own
       if (name === "run") useMemory("gps"); else if (name === "demo") useMemory("demo");
-      if (name === "run" && !run && memory.length) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
+      if (name === "run" && !run && memory.length && !here.fix) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
     }
+    if (name === "run") track();                             // the first time the Run view shows, the phone is asked where I am
+    showHere();
+    if (name !== "run" && !liveNow()) $("#recenter").hidden = true;
     $$(".views button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.go === name)));
     if (!quiet) { try { history.replaceState(null, "", "#" + name); } catch (e) { /* a page opened from a file */ } }
     $("main").scrollTop = 0;
@@ -260,7 +267,6 @@
   }
   function stopSensors() {
     if (!run) return;
-    if (run.watch !== undefined) { navigator.geolocation.clearWatch(run.watch); run.watch = undefined; }
     if (run.lock) { run.lock.release().catch(() => {}); run.lock = null; }
   }
   function end(quiet) {
@@ -281,7 +287,7 @@
     $$("[data-replay], #playplan").forEach(b => b.classList.remove("on"));
     $("#recenter").hidden = true;
     if (!started) { run = null; if (!quiet) $("#log").innerHTML = ""; }     // nothing was run
-    if (!quiet) { paint(); Plan.lock(); }
+    if (!quiet) { showHere(); paint(); Plan.lock(); }
   }
 
   function onFix(fix) {                                       // a position from the device, or from a replay
@@ -375,23 +381,66 @@
   }
 
   // ---------------------------------------------------------------- where the positions come from
+  // One stream of positions for the whole visit, as running apps have it: it starts when the Run view is first shown, puts
+  // my dot on the map before any run, and a GPS run takes its readings from it.
+  const here = { watch: undefined, fix: null, accuracy: null, lost: false, blocked: false, follow: true, dot: null, ring: null };
+  const BLOCKED = () => ({ pill: "Location blocked", text: /iPhone|iPad/.test(navigator.userAgent)
+    ? "This page may not use location. In Settings, open Apps, then Safari, then Location, and choose Ask or Allow. Come back and reload."
+    : "This page may not use location. Allow location for this site in the browser’s site settings, then reload." });
+  function track(again) {
+    if (!window.isSecureContext || !navigator.geolocation) return;
+    if (here.watch !== undefined && !again) return;
+    if (here.watch !== undefined) navigator.geolocation.clearWatch(here.watch);
+    here.blocked = false;
+    here.watch = navigator.geolocation.watchPosition(pos => {
+      here.blocked = false; here.lost = false; here.accuracy = pos.coords.accuracy;
+      if (problem && problem.pill === "Location blocked") problem = null;   // allowed after all
+      const fix = { t: pos.timestamp / 1000, lat: pos.coords.latitude, lon: pos.coords.longitude };
+      if (pos.coords.accuracy <= GOOD_M) here.fix = fix;
+      if (liveGps()) {
+        run.accuracy = pos.coords.accuracy; run.lost = false;
+        if (pos.coords.accuracy <= GOOD_M) onFix(fix);
+      }
+      showHere(); paint();
+    }, err => {
+      if (err.code === 1) {                                   // no permission: say so, and ask again only when Start run is pressed
+        here.blocked = true; here.watch = undefined; here.fix = null; showHere();
+        if (liveGps()) return giveUp(BLOCKED(), run.before);
+        if (!run) problem = BLOCKED();
+        return paint();
+      }
+      here.lost = true;                                       // no position for now: keep waiting, and say so
+      if (liveGps()) run.lost = true;
+      paint();
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }
+  function showHere() {                                       // my dot before a run, and after one; during a run the run's own dot is me
+    if (!chart) return;
+    const visible = here.fix && document.body.dataset.view === "run" && !liveGps();
+    if (!visible) { drawn.here.clearLayers(); here.dot = here.ring = null; return; }
+    const at = [here.fix.lat, here.fix.lon];
+    if (!here.dot) {
+      here.ring = L.circle(at, { radius: here.accuracy || 10, stroke: false, fillColor: TEAL, fillOpacity: 0.12, interactive: false }).addTo(drawn.here);
+      here.dot = L.circleMarker(at, { radius: 8, color: "#fff", weight: 3, fillColor: TEAL, fillOpacity: 1, interactive: false }).addTo(drawn.here);
+    }
+    here.ring.setLatLng(at).setRadius(Math.max(5, here.accuracy || 10));
+    here.dot.setLatLng(at);
+    if (here.follow && !run) centre(at, !!here.centred);     // the map jumps to me once, then moves with me while I wait to start
+    here.centred = true;
+  }
   function startGps() {
     problem = null;
     if (!window.isSecureContext) { problem = { pill: "Can’t start", text: "GPS needs this page opened over https." + (STUDY ? "" : " Open Demo to try the timer here.") }; return paint(); }
     if (!navigator.geolocation) { problem = { pill: "Can’t start", text: "This browser gives no position." + (STUDY ? "" : " Open Demo to try the timer here.") }; return paint(); }
     const before = kind;
     begin("gps", "Run with this device's GPS");
-    run.watch = navigator.geolocation.watchPosition(pos => {
-      if (!liveGps()) return;
-      run.accuracy = pos.coords.accuracy; run.lost = false;
-      if (pos.coords.accuracy <= GOOD_M) onFix({ t: pos.timestamp / 1000, lat: pos.coords.latitude, lon: pos.coords.longitude });
-    }, err => {
-      if (!liveGps()) return;
-      if (err.code === 1) return giveUp({ pill: "Location blocked", text: /iPhone|iPad/.test(navigator.userAgent)
-        ? "This page may not use location. In Settings, open Apps, then Safari, then Location, and choose Ask or Allow. Come back, reload, and press Start run."
-        : "This page may not use location. Allow location for this site in the browser’s site settings, then press Start run." }, before);
-      run.lost = true;                                        // no position for now: keep waiting, and say so
-    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    run.before = before;
+    showHere();                                               // the run's own dot takes over from here
+    if (here.watch === undefined) track(true);               // not following yet, or refused before: ask again now
+    else if (here.fix && Date.now() / 1000 - here.fix.t < 10) {   // a fresh position: the clock starts now, where I stand
+      run.accuracy = here.accuracy;
+      onFix({ t: Date.now() / 1000, lat: here.fix.lat, lon: here.fix.lon });
+    }
     keepAwake();
   }
   function keepAwake() {                                      // the screen stays on during a GPS run, also after the page was hidden and shown again
@@ -404,7 +453,7 @@
     run = null; kind = before; memory = recall(kind);
     $("#log").innerHTML = "";
     problem = text;
-    mapStart(); paint(); Plan.lock();
+    mapStart(); showHere(); paint(); Plan.lock();
   }
   const atJunction = c => metres(c, Demo.JUNCTION) < 60;      // the crossing the replays pass
   const demoSaved = () => recall("demo").some(atJunction);
@@ -471,12 +520,14 @@
     if (live) body.dataset.live = run.source; else delete body.dataset.live;
 
     // the one thing to read at a glance: the state, then one sentence
-    const pill = state === "ready" ? (problem ? [problem.pill, "problem"] : ["Ready", ""]) : state === "ended" ? ["Run ended", "note"] : state === "locating" ? ["Finding GPS", "note"]
+    const finding = state === "ready" && !problem && body.dataset.view === "run" && here.watch !== undefined && !here.fix;
+    const pill = state === "ready" ? (problem ? [problem.pill, "problem"] : finding ? ["Finding GPS", "note"] : ["Ready", ""]) : state === "ended" ? ["Run ended", "note"] : state === "locating" ? ["Finding GPS", "note"]
       : state === "paused" ? (v.overdue ? ["No GPS", "note"] : ["Paused", "wait"]) : v && v.asking ? ["Checking the map", "note"]
       : unreached ? ["Map not reached", "note"] : v && v.refused ? ["Not a crossing", "note"] : ["Running", "go"];
     put("#state", pill[0]); $("#state").dataset.tone = pill[1];
     let line;
-    if (state === "ready") line = (problem && problem.text) || "";   // no instructions before a run: the three buttons are explained in Why
+    if (state === "ready") line = (problem && problem.text)   // no instructions before a run: the three buttons are explained in Why
+      || (body.dataset.view === "run" && here.accuracy !== null && here.accuracy > GOOD_M ? `GPS is weak (about ${Math.round(here.accuracy)} m). Waiting for a better signal.` : "");
     else if (state === "locating") line = run.accuracy !== null && run.accuracy > GOOD_M ? `GPS is weak (about ${Math.round(run.accuracy)} m). Waiting for a better signal.`
       : run.lost ? "No position yet. Check that location is on, and move to open sky." : "Looking for your position…";
     else if (state === "ended") line = (problem && problem.text) || "";   // the pill already says "Run ended"
@@ -623,7 +674,7 @@
       if (document.body.dataset.view === "run") {
         run = null; problem = null;
         $("#log").innerHTML = "";
-        mapStart(); mapSaved(); paint(); Plan.lock();
+        here.follow = true; mapStart(); mapSaved(); showHere(); paint(); Plan.lock();
         return;
       }
     }
@@ -686,7 +737,11 @@
     paint();
   });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
-  $("#recenter").addEventListener("click", () => { drawn.follow = true; $("#recenter").hidden = true; if (drawn.last) centre(drawn.last, true); });
+  $("#recenter").addEventListener("click", () => {
+    $("#recenter").hidden = true;
+    if (liveNow()) { drawn.follow = true; if (drawn.last) centre(drawn.last, true); return; }
+    here.follow = true; if (here.fix) centre([here.fix.lat, here.fix.lon], true);
+  });
   $$(".views button").forEach(b => b.addEventListener("click", () => setView(b.dataset.go)));
   $$("[data-replay]").forEach(b => b.addEventListener("click", () => startReplay(b.dataset.replay)));
   $("#playplan").addEventListener("click", startPlanned);
