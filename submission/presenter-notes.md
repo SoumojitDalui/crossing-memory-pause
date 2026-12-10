@@ -2,7 +2,7 @@
 
 Soumojit Dalui · CSE 518
 
-This file is written by build_deck.py. The three scripts match the speaker notes inside `running-timer.pptx`. The Thumb Reach script is kept in `previous/presenter-notes-thumb-reach.md`.
+This file is written by build_deck.py. The script below matches the speaker notes inside `running-timer.pptx`, one slide for each beat of the story.
 
 ## Course concepts this project uses
 
@@ -24,17 +24,39 @@ This file is written by build_deck.py. The three scripts match the speaker notes
 | Descriptive and inferential statistics, paired t-test | 17 to 20 | Shares and means are the descriptive statistics. The inferential test is the paired t-test with the runner as the subject: 103 runners for stops and 224 for run-throughs, all p < 0.01. |
 | Usability heuristics | 14 and 15 | H-7 flexibility and efficiency of use: the pause needs no phone handling. H-6 error prevention: the timer acts early only where a stop is likely. H-3 user control and freedom: a tap can still override it. |
 
-## Slide 1 · Research problem · 0:00–0:45
+## Script, slide by slide
 
-I run with a timer, and every red light spoils it. The timer keeps counting while I stand, so a typical 24-second wait goes into my time. Today runners leave the timer running, pause it by hand, which means taking the phone out at every light, about 7 seconds, or let the app pause from GPS, which only reacts once they have stood still for a while. But the lights are not random. I stop at the same ones every week, and so do other runners. So my question is: can a timer that remembers crossings leave less of the wait on the clock than the ways runners pause today?
+**Slide 1.** Hi, I'm Soumojit. My project is the crossing-memory pause: a run timer that remembers the crossing. My question: at a red light, which way of pausing the timer loses the least time?
 
-## Slide 2 · Research approach · 0:45–1:40
+**Slide 2.** Here I am on a run. The timer tracks my time and my pace: five thirty a kilometre. Then a red light, and I have to stop. The timer doesn't know I have stopped, so the wait gets added too, and my average drops to five forty-two though I ran no slower.
 
-My answer is the crossing-memory pause. At a crossing where runners have stopped before, it starts counting the moment I arrive. If I stop, the whole wait comes off my time. If the light is green and I run through, the count is simply dropped. A new crossing is saved the first time I stop where the map shows traffic lights. It runs as a web app on the phone, and I can overrule it with one tap. I tested it twice. First on 97,000 recorded public runs, where every way of pausing meets exactly the same stops, and pausing by hand is predicted with the keystroke-level model and Fitts’ law. Then with 4 runners at a real traffic light, each using all four ways once, in a Latin-square order, timed with a stopwatch.
+**Slide 3.** Today we have two ways to deal with this. One is by hand: getting the phone out and tapping takes about seven seconds, and the timer counts them. The other is GPS: the app follows my speed, and from how it changes it works out whether I have stopped. It needs about two readings to notice, fifteen seconds.
 
-## Slide 3 · Contribution and evaluation · 1:40–2:45
+**Slide 4.** There could be a third way: a language model, like an assistant that runs the device and decides for me. No running app does this, so I added it to my test: I asked five models to decide from the recorded GPS speeds. It waits too long: more than twenty seconds.
 
-Here is the result with runners. Pausing by hand was off by 7.1 seconds on average, almost exactly what the keystroke-level model predicts. Strava’s automatic pause was off by 6.2. Nike Run Club’s came close, at 1.0. My timer was off by 0.3 seconds, and within 0.5 of a second in every run. Against Strava and pausing by hand the difference is significant; against Nike, 4 runners are not enough to tell. The replay agrees: at a saved crossing my timer leaves nothing of a typical wait, against 15 seconds for a GPS pause. The limit: that needs crossings shared between runners, and my app keeps only my own, so the first stop at a crossing is not helped. Next: share the crossings between runners, and a bigger study.
+**Slide 5.** My idea is not a language model. It is a simple rule: the timer remembers the crossings where a runner has stopped before, and at those it counts the wait and takes it back by itself. That is the crossing-memory pause. Each part exists already: apps pause from GPS, Strava works out moving time after the run, and researchers find traffic lights from GPS tracks. To my knowledge, no run timer puts them together.
+
+**Slide 6.** Here is how my timer works. On the left is what comes in: the crossings saved in memory, the map, and the GPS point from the device. In the middle is what they tell the timer: is this a saved crossing, is this reading slow, have I moved away. On the right is the timer itself. It is running. Memory and a slow reading decide when to pause. While it is paused it keeps checking every GPS point, and only when I have moved away does it run again, with the wait taken off the total.
+
+**Slide 7.** First, the device. It gives a GPS point: a position and a time.
+
+**Slide 8.** From two points I get the speed. Is this reading slow? Slow means under one metre per second. Below that I am not running; even a walk is faster.
+
+**Slide 9.** That goes to the pause decision. It has two cases, and both are at a crossing. If this is a saved crossing within thirty metres and the speed is low, pause. Or, if the map shows a crossing here that is not saved yet, and the speed is low at two points in a row, pause. Anywhere else the timer keeps running, and nothing is taken off.
+
+**Slide 10.** Now the timer is paused, and the wait is taken off from the moment I arrived, so the seconds it took to decide are not counted. The place where I stopped goes to memory: OpenStreetMap is asked whether there are signals within thirty-five metres, and if so the crossing is saved, together with the lights of that junction, ready for next time.
+
+**Slide 11.** To resume, it checks from the position whether I have moved away, more than twelve metres. If not yet, the timer stays paused. Once I have, the timer is running again.
+
+**Slide 12.** How did I test it? I took public Endomondo runs and found every visit to a signalized crossing: about fourteen and a half thousand visits, seven hundred and seventy of them stops. Then I replayed every way of pausing on those same stops. Only one thing changes: the way of pausing. I measure three things: the seconds of the wait still counted, the stops missed, and the run-throughs paused by mistake. Pausing by hand I estimated with the keystroke-level model and Fitts' law.
+
+**Slide 13.** Here is what I found. On the left, the seconds of the wait still counted: left running, the timer keeps all twenty-four seconds of a typical stop; the five language models keep twelve to twenty-four; a GPS pause keeps fifteen, pausing by hand seven, a GPS pause that takes the wait back three, and my timer zero. On the right, the mistakes: my timer misses seven percent of the stops, and pauses about six percent of run-throughs by mistake; a GPS pause is wrong on about eight percent. Mistakes when pausing by hand were not measured.
+
+**Slide 14.** So, the answer: at a crossing it has saved, my timer loses the least at a typical red light. Zero seconds, against seven by hand, fifteen for a GPS pause, and twenty on average for the language models. Why: it knows the crossing, so it starts counting the moment I arrive and takes the whole wait back, where my hand or a GPS pause only reacts after I have already stopped. It still misses about one stop in fourteen. One limit: this is with crossings shared between runners. My app keeps only my own, so the first stop at a crossing is not helped. Then a typical stop leaves three seconds, and over all stops a GPS pause that takes the wait back leaves less on the clock, though it pauses more by mistake.
+
+**Slide 15.** Last, I tested it with runners at a real traffic light. 4 runners each ran through the same light four times, once with each way of pausing, in a balanced order, and I timed the real wait at the curb with a stopwatch. Pausing by hand was off by about 7 seconds, almost what the keystroke-level model predicted. Strava’s automatic pause was off by about 6. Nike Run Club came close, about 1 second. My timer’s error was smaller than a stopwatch can measure: in effect it took off exactly the wait. Against Strava and pausing by hand the difference is significant; against Nike, 4 runners are not enough to tell.
+
+**Slide 16.** Thank you. Questions?
 
 ## Likely questions
 
@@ -51,7 +73,7 @@ Here is the result with runners. Pausing by hand was off by 7.1 seconds on avera
 - **Did you collect user data?** Yes, in Study 2: 4 runners each ran a 100 m route through one traffic light four times, once with each way of pausing, and an observer timed the wait and the run with a stopwatch. Study 1 replays the public Endomondo collection released by the FitRec project.
 - **How did you measure the real wait?** An observer at the light used a stopwatch: the wait runs from the moment the runner stops at the curb to the moment they step off on green, and the run from start to finish. The time an app took off is the run’s total minus the run time the app shows, and its error is how far that is from the wait.
 - **Why count taking off too much as an error?** Because then real running is missing from the time, which is just as wrong as waiting left on it. My timer took off slightly more than the wait in some runs, at most 0.5 s, because it counts from arrival.
-- **Nike Run Club was nearly as good. So why your timer?** Nike’s automatic pause was off by 1.0 s and mine by 0.3 s; with 4 runners that difference is not significant, and I say so. How Nike detects a stop is not published. Mine needs no tuning to a phone: it acts on where the runner is, and the app shows and lets the runner overrule every decision.
+- **Nike Run Club was nearly as good. So why your timer?** Nike’s automatic pause was off by about 1 s and mine was within stopwatch error; with 4 runners that difference is not significant, and I say so. How Nike detects a stop is not published. Mine needs no tuning to a phone: it acts on where the runner is, and the app shows and lets the runner overrule every decision.
 - **Are four runners enough?** For the big differences, yes: against Strava and pausing by hand the tests give p < 0.001 and p < 0.001. Not for a difference of a second, as with Nike. A bigger study, on more lights, is the next step.
 - **Why is there no accelerometer?** The data has GPS only. I searched the public repositories and found no dataset with many runners, accelerometer and GPS together. The report lists the accelerometer as future work and makes no claim about it.
 - **How do you know a runner stopped at a red light?** I don’t know why they stopped. A stop means the GPS shows the runner standing still for at least twelve seconds at a place that OpenStreetMap marks as a signalized crossing.

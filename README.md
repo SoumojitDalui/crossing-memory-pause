@@ -76,7 +76,8 @@ What the app sends out: the map tiles for the area on screen are requested from 
 | `evaluation/crossing/endomondo/memory-summary.json` | Output of `memory_test.py`: every number used in the presentation, slides and report. |
 | `evaluation/crossing/endomondo/llm-answers.json` | Archive of every prompt sent to the five language models and each answer, so the results can be recomputed without a GPU. |
 | `evaluation/crossing/endomondo/build/story_template.html`, `build_story.py` | The scrollable presentation: template and builder. |
-| `evaluation/crossing/endomondo/build/deck_figures.py`, `build_deck.py` | The three-slide deck and the presenter notes. |
+| `evaluation/crossing/endomondo/build/deck_figures.py`, `build_deck.py` | The earlier three-slide deck (kept aside) and the presenter notes' questions. |
+| `evaluation/crossing/endomondo/build/build_story_deck.py`, `story_frames.cjs`, `field_slide.py` | The presentation: one slide per beat of the story, then the field test with runners, with speaker notes. |
 | `evaluation/crossing/endomondo/build/report_figures.py`, `model_figure.py`, `teaser_figure.py`, `make_report.py`, `paper_tex.py` | The figures and the report. `make_report.py` works out every number and `paper_tex.py` sets the report as a two-column paper in the ACM template (`report.tex`). |
 | `evaluation/crossing/endomondo/build/app_figure.cjs` | Takes the report's picture of the app. |
 | `evaluation/crossing/endomondo/build/video/` | The script that records the three-minute video from the presentation and the app, and its narration. |
@@ -219,7 +220,8 @@ Then, from the repository root:
 ```sh
 python3 evaluation/crossing/endomondo/build/build_story.py        # submission/running-timer-story.html
 python3 evaluation/crossing/endomondo/build/deck_figures.py
-python3 evaluation/crossing/endomondo/build/build_deck.py         # slides and presenter notes
+python3 evaluation/crossing/endomondo/build/build_deck.py         # presenter notes (and the earlier three-slide deck)
+python3 evaluation/crossing/endomondo/build/build_story_deck.py   # submission/running-timer.pptx and .pdf, from the story; needs Playwright
 python3 evaluation/crossing/endomondo/build/report_figures.py
 python3 evaluation/crossing/endomondo/build/model_figure.py
 python3 evaluation/crossing/endomondo/build/teaser_figure.py

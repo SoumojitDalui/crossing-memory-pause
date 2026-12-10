@@ -5,7 +5,9 @@ research problem, research approach, contribution and evaluation.
     SOFFICE=$R/bin/override/soffice $R/python/bin/python3 evaluation/crossing/endomondo/build/build_deck.py
 
 It first runs deck_figures.py (matplotlib, with the system python3), then writes
-submission/running-timer.pptx, .pdf and .html and refreshes the slide scripts in submission/presenter-notes.md.
+the earlier three-slide deck as submission/previous/running-timer-3-slides.pptx and .pdf, the browser version
+submission/running-timer.html, and submission/presenter-notes.md (course concepts and likely questions). The presentation
+itself, submission/running-timer.pptx, is built from the story by build_story_deck.py, which runs after this.
 Needs python-pptx, LibreOffice and pdftoppm. Every number comes from summary.json and memory-summary.json.
 """
 import base64
@@ -144,7 +146,8 @@ BEST_WRONG = pct(LLM_BEST["passes_paused"] / LLM_BEST["passes"]) if False else f
 STUDY = json.loads((ROOT / "evaluation" / "study" / "study-summary.json").read_text())   # the study with runners
 assert not STUDY["placeholder"], "the study with runners still has placeholder values"
 ERR, N_RUN = STUDY["error_s"], STUDY["runners"]
-e = lambda c: f"{ERR[c]['mean']:.1f} s"
+STOPWATCH_S = 0.5
+e = lambda c: "within stopwatch error" if ERR[c]["mean"] < STOPWATCH_S else f"about {ERR[c]['mean']:.0f} s"
 WORST_APP = max(abs(x) for x in STUDY["wait_left_s"]["app"]["by_runner"])
 AN = STUDY["anova"]
 ST = {x["against"]: x for x in STUDY["tests"]}
@@ -238,13 +241,15 @@ script_3 = (
     "for a GPS pause. The limit: that needs crossings shared between runners, and my app keeps only my own, so the first "
     "stop at a crossing is not helped. Next: share the crossings between runners, and a bigger study.")
 notes(three, f"{TIMES[2]}. " + script_3)
-deck.save(SUBMISSION / "running-timer.pptx")
+THREE = SUBMISSION / "previous" / "running-timer-3-slides.pptx"      # the presentation is now the story (build_story_deck.py)
+THREE.parent.mkdir(exist_ok=True)
+deck.save(THREE)
 
 # ---------------------------------------------------------------- PDF, browser version, script file
-subprocess.run([SOFFICE, "--headless", "--convert-to", "pdf", "--outdir", str(SUBMISSION),
-                str(SUBMISSION / "running-timer.pptx")], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([SOFFICE, "--headless", "--convert-to", "pdf", "--outdir", str(THREE.parent), str(THREE)],
+               check=True, stdout=subprocess.DEVNULL)
 with tempfile.TemporaryDirectory() as tmp:
-    subprocess.run(["pdftoppm", "-scale-to", "1600", "-png", str(SUBMISSION / "running-timer.pdf"),
+    subprocess.run(["pdftoppm", "-scale-to", "1600", "-png", str(THREE.with_suffix(".pdf")),
                     str(Path(tmp) / "slide")], check=True)
     images = [base64.b64encode(p.read_bytes()).decode() for p in sorted(Path(tmp).glob("slide-*.png"))]
 assert len(images) == 3, images
@@ -420,7 +425,7 @@ questions = [
      "Because then real running is missing from the time, which is just as wrong as waiting left on it. My timer took "
      f"off slightly more than the wait in some runs, at most {WORST_APP:.1f} s, because it counts from arrival."),
     ("Nike Run Club was nearly as good. So why your timer?",
-     f"Nike’s automatic pause was off by {e('nike')} and mine by {e('app')}; with {N_RUN} runners that difference is not "
+     f"Nike’s automatic pause was off by {e('nike')} and mine was {e('app')}; with {N_RUN} runners that difference is not "
      "significant, and I say so. How Nike detects a stop is not published. Mine needs no tuning to a phone: it acts on "
      "where the runner is, and the app shows and lets the runner overrule every decision."),
     ("Are four runners enough?",
