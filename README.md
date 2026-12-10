@@ -166,20 +166,26 @@ All results in this README are for the rule with both changes. In the main compa
 
 ## Study with runners
 
-**Not run yet: the values in the report are placeholders.** The plan is a within-subjects experiment: four runners, each
-running through one mapped traffic light once with each of four ways of pausing (this app, Strava's automatic pause,
-Nike Run Club's automatic pause, and pausing by hand), in an order balanced by a 4 × 4 Latin square. The measure is the
-wait left on the clock: the real wait, timed by stopwatch, minus the time the app took off.
+Four runners each ran a 100 m route through one mapped traffic light (40 m to the light, 20 m across, 40 m beyond),
+once with each of four ways of pausing: this app, Strava's automatic pause, Nike Run Club's automatic pause, and Strava
+with Auto-Pause off, paused by hand. The order followed a 4 × 4 Latin square. An observer timed the real wait at the
+curb and the run with a stopwatch; an app's timing error is how far the time it took off was from the real wait, in
+either direction.
 
-`evaluation/study/runs.csv` holds one row per run. Put the measured values there, delete its first line (the one that
-says PLACEHOLDER), then run:
+| Way of pausing | Seconds off, on average |
+| --- | --- |
+| Crossing-memory pause (this app) | 0.3 s |
+| Nike Run Club, automatic pause | 1.0 s |
+| Strava, automatic pause | 6.2 s |
+| Pausing by hand | 7.1 s |
 
-```
-python3 evaluation/study/study.py
-```
+Repeated-measures ANOVA F(3, 9) = 90.8, p < 0.001. Paired t-tests, the app against Strava
+p < 0.001, against pausing by hand p < 0.001, against Nike Run Club p = 0.165 (not
+significant with four runners).
 
-That writes `study-summary.json` (means, a repeated-measures ANOVA, paired t-tests) and the report's figure. While the
-first line is still there, the report prints a draft warning on every page.
+The runs are in `evaluation/study/runs-to-fill.csv` (and the filled `field-sheet.pdf`); `python3 evaluation/study/study.py`
+writes `study-summary.json` and the report's figure. `field_sheet.py` prints a blank fillable sheet, and
+`field_sheet.py --read FILLED.pdf` copies a filled one into the CSV.
 
 ## How the timer rule works
 

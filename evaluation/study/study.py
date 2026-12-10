@@ -104,17 +104,18 @@ def main():
     n, k = len(runners), len(NAMES)
     assert n >= 2, "at least two runners"
 
-    by = {c: [left[who][c] for who in runners] for c in ORDER}
+    signed = {c: [left[who][c] for who in runners] for c in ORDER}     # + wait left on the clock, − running taken off too
+    by = {c: [abs(x) for x in signed[c]] for c in ORDER}               # the timing error, either way: what is compared
     grand = mean([x for c in ORDER for x in by[c]])
     ss_way = n * sum((mean(by[c]) - grand) ** 2 for c in ORDER)
-    ss_runner = k * sum((mean(list(left[who].values())) - grand) ** 2 for who in runners)
+    ss_runner = k * sum((mean([abs(x) for x in left[who].values()]) - grand) ** 2 for who in runners)
     ss_total = sum((x - grand) ** 2 for c in ORDER for x in by[c])
     ss_error = ss_total - ss_way - ss_runner
     df1, df2 = k - 1, (k - 1) * (n - 1)
     f = (ss_way / df1) / (ss_error / df2) if ss_error > 0 else float("inf")
     tests = []
     for c in ORDER[:-1]:
-        d = [a - b for a, b in zip(by["app"], by[c])]       # negative: the app left less
+        d = [a - b for a, b in zip(by["app"], by[c])]       # negative: the app was less wrong
         s = sd(d)
         t = mean(d) / (s / math.sqrt(n)) if s else float("-inf" if mean(d) < 0 else "inf")
         tests.append(dict(against=c, name=NAMES[c], mean_difference_s=round(mean(d), 2), t=round(t, 2), df=n - 1,
@@ -123,13 +124,16 @@ def main():
     out = dict(placeholder=placeholder, runners=n, runs=len(rows),
                real_wait_s=dict(mean=round(mean(waits), 1), shortest=min(waits), longest=max(waits)),
                order=ORDER, names=NAMES,
-               wait_left_s={c: dict(mean=round(mean(by[c]), 2), sd=round(sd(by[c]), 2), by_runner=by[c]) for c in ORDER},
+               wait_left_s={c: dict(mean=round(mean(signed[c]), 2), sd=round(sd(signed[c]), 2), by_runner=[round(x, 2) for x in signed[c]]) for c in ORDER},
+               error_s={c: dict(mean=round(mean(by[c]), 2), sd=round(sd(by[c]), 2), by_runner=[round(x, 2) for x in by[c]]) for c in ORDER},
                anova=dict(f=round(f, 2), df1=df1, df2=df2, p=p_of_f(f, df1, df2) if ss_error > 0 else 0.0), tests=tests)
     (HERE / "study-summary.json").write_text(json.dumps(out, indent=1) + "\n")
     print("placeholder values" if placeholder else "measured values", "-", n, "runners,", len(rows), "runs")
     for c in ORDER:
-        print(f"  {NAMES[c]:34s} {out['wait_left_s'][c]['mean']:6.2f} s left")
+        print(f"  {NAMES[c]:34s} {out['error_s'][c]['mean']:5.2f} s wrong on average ({out['wait_left_s'][c]['by_runner']})")
     print(f"  ANOVA F({df1}, {df2}) = {out['anova']['f']}, p = {out['anova']['p']:.4f}")
+    for x in tests:
+        print(f"  app vs {x['against']}: {x['mean_difference_s']:+.2f} s, t({x['df']}) = {x['t']}, p = {x['p']:.4f}")
     draw(out)
 
 
@@ -144,19 +148,20 @@ def draw(out):
     INK, TEAL, RUST, SAGE, LINE = "#193B3C", "#186961", "#A74322", "#9DB3AB", "#B9C8BE"
     plt.rcParams.update({"font.family": "Arial", "font.size": 9, "text.color": INK, "axes.edgecolor": LINE,
                          "axes.labelcolor": INK, "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8})
-    fig, ax = plt.subplots(figsize=(7.0, 2.25), dpi=300)
-    order = out["order"]
+    fig, ax = plt.subplots(figsize=(7.0, 2.45), dpi=300)
+    order = sorted(out["order"], key=lambda c: out["error_s"][c]["mean"])     # best at the top
     ys = list(range(len(order)))[::-1]
     for y, c in zip(ys, order):
-        w = out["wait_left_s"][c]
-        ax.barh(y, w["mean"], height=0.56, color=TEAL if c == "app" else SAGE, zorder=2)
-        ax.scatter(w["by_runner"], [y] * len(w["by_runner"]), s=16, color=INK, zorder=3, linewidths=0)
-        ax.text(max(max(w["by_runner"]), w["mean"]) + 0.5, y, f"{w['mean']:.1f} s", va="center", ha="left",
+        e, w = out["error_s"][c], out["wait_left_s"][c]
+        ax.barh(y, e["mean"], height=0.56, color=TEAL if c == "app" else SAGE, zorder=2)
+        ax.scatter(w["by_runner"], [y] * len(w["by_runner"]), s=18, color=INK, zorder=3, linewidths=0)
+        ax.text(max(max(w["by_runner"]), e["mean"]) + 0.4, y, f"{e['mean']:.1f} s", va="center", ha="left",
                 fontweight="bold", color=TEAL if c == "app" else INK)
     ax.set_yticks(ys)
     ax.set_yticklabels([out["names"][c] for c in order])
     ax.axvline(0, color=INK, linewidth=0.8, zorder=1)
-    ax.set_xlabel("Seconds of the real wait still on the clock (bar: average; dots: one runner each)")
+    ax.set_xlabel("Timing error, seconds. Bar: average, either way. Dots: one runner each;\n"
+                  "right of 0 = part of the wait left on the clock, left of 0 = more than the wait taken off")
     ax.margins(x=0.12)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)

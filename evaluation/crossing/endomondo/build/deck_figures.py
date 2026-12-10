@@ -34,7 +34,7 @@ def bare(ax):
     ax.tick_params(length=0)
 
 
-def bars(ax, rows, xmax, unit=" s"):
+def bars(ax, rows, xmax, unit=" s", digits=0):
     """rows: (label, value, colour, note[, extra]). Drawn top to bottom with the total at the bar end.
     extra is a second, hatched segment added to the bar (the resume when pausing by hand)."""
     for i, (label, value, colour, note, *more) in enumerate(rows):
@@ -43,7 +43,7 @@ def bars(ax, rows, xmax, unit=" s"):
         if more:
             ax.barh(y, more[0], left=value, height=0.44, color="white", edgecolor=colour, hatch="////", linewidth=1.2)
             value += more[0]
-        ax.text(value + xmax * 0.012, y, f"{value:.0f}{unit}", va="center", fontsize=15, fontweight="bold",
+        ax.text(value + xmax * 0.012, y, f"{value:.{digits}f}{unit}", va="center", fontsize=15, fontweight="bold",
                 color=INK if colour in (SOFT, GREY) else colour)
         if note:
             ax.text(value + xmax * 0.135, y, note, va="center", fontsize=10.5, color=GREY)
@@ -173,6 +173,20 @@ ax.set_xticks([0, 10, 20])
 ax.set_xlabel(f"Seconds lost at a typical {stop_s:.0f}-second wait")
 fig.tight_layout()
 fig.savefig(OUT / "result.png", dpi=220)
+plt.close(fig)
+
+# ---------- slide 3: the study with runners, four ways of pausing at a real light ----------
+study = json.loads((HERE.parents[2] / "study" / "study-summary.json").read_text())
+E = study["error_s"]
+fig, ax = plt.subplots(figsize=(7.0, 3.3))
+bars(ax, [("Paused by hand", E["hand"]["mean"], GREY, ""),
+          ("Strava, automatic pause", E["strava"]["mean"], GREY, ""),
+          ("Nike Run Club, automatic pause", E["nike"]["mean"], GREY, ""),
+          ("Crossing-memory pause", E["app"]["mean"], RED, "")], 9, digits=1)
+ax.set_xticks([0, 2, 4, 6, 8])
+ax.set_xlabel(f"Seconds off on average · {study['runners']} runners at a real traffic light")
+fig.tight_layout()
+fig.savefig(OUT / "study.png", dpi=220)
 plt.close(fig)
 
 print("wrote", *(p.name for p in sorted(OUT.glob("*.png"))))

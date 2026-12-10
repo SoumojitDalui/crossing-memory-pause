@@ -114,8 +114,8 @@ def frame_slide(title, section, number):
     return slide
 
 
-def picture(slide, name, x, y, w):
-    slide.shapes.add_picture(str(HERE / "deck" / name), Inches(x), Inches(y), width=Inches(w))
+def picture(slide, name, x, y, w, folder="deck"):
+    slide.shapes.add_picture(str(HERE / folder / name), Inches(x), Inches(y), width=Inches(w))
 
 
 def notes(slide, words):
@@ -141,96 +141,102 @@ LLM_AVG, LLM_BEST = sum(v["median_s"] for v in LMS) / len(LMS), min(LMS, key=lam
 LLM_WORST = max(v["median_s"] for v in LMS)
 BEST_WRONG = pct(LLM_BEST["passes_paused"] / LLM_BEST["passes"]) if False else f"{100 * LLM_BEST['passes_paused'] / LLM_BEST['passes']:.0f}%"
 
+STUDY = json.loads((ROOT / "evaluation" / "study" / "study-summary.json").read_text())   # the study with runners
+assert not STUDY["placeholder"], "the study with runners still has placeholder values"
+ERR, N_RUN = STUDY["error_s"], STUDY["runners"]
+e = lambda c: f"{ERR[c]['mean']:.1f} s"
+WORST_APP = max(abs(x) for x in STUDY["wait_left_s"]["app"]["by_runner"])
+AN = STUDY["anova"]
+ST = {x["against"]: x for x in STUDY["tests"]}
+sig = lambda c: ST[c]["p"] < 0.05
+pp = lambda x: "p < 0.001" if x["p"] < 0.001 else f"p = {x['p']:.3f}"
+OWN = D["Counted from arrival, own memory, first visits included"]["median_counted_s_per_stop"]   # one runner's own memory, as the app has it
+OWN_AVG = D["Counted from arrival, own memory, first visits included"]["standing_counted_as_running_s_per_stop"]
+AVG_MINE = armed_bd["standing_counted_as_running_s_per_stop"]
+QUESTION = "Can a timer that remembers crossings leave less of the wait on the clock than the ways runners pause today?"
+
 # ---------------------------------------------------------------- 1. research problem
-one = frame_slide("A red light spoils my run timer", "Research problem", 1)
-text(one, 0.92, 2.05, 4.7, 0.3, "The problem", 13, GREY)
-block(one, 0.92, 2.45, 4.7, 1.72, PANEL)
-block(one, 0.92, 2.45, 0.07, 1.72, TEAL)
-text(one, 1.22, 2.66, 4.2, 1.4,
-     f"The timer keeps counting while I stand. A typical wait is {wait:.0f} seconds, so my average pace drops "
-     "though I never ran slower.", 17, spacing=1.2)
-text(one, 0.92, 4.55, 4.9, 0.4, "Two ways to stop it today", 19, bold=True)
-text(one, 0.92, 5.02, 4.7, 0.6, f"Pause it by hand, or let the timer pause from GPS. Both still lose time: {hand_one:.0f} s by hand, {plain[LOSS]:.0f} s from GPS.", 13, GREY)
-picture(one, "problem.png", 5.95, 1.95, 6.55)
+one = frame_slide("A red light should not count as running", "Research problem", 1)
+block(one, 0.92, 2.0, 4.75, 1.62, PANEL)
+block(one, 0.92, 2.0, 0.07, 1.62, TEAL)
+text(one, 1.22, 2.2, 4.25, 1.3,
+     f"My run timer keeps counting while I wait at a red light. A typical wait is {wait:.0f} s, and today’s pauses still "
+     "leave part of it on the clock.", 16.5, spacing=1.2)
+text(one, 0.92, 3.95, 4.8, 0.4, "But runners stop at the same lights", 19, bold=True)
+text(one, 0.92, 4.42, 4.75, 0.9, "Week after week, and at the same busy junctions as other runners. A timer could "
+                                 "know a stop is coming before it happens.", 13, GREY)
+picture(one, "fig-teaser.png", 5.95, 1.95, 6.55, folder="figures")
+text(one, 5.95, 5.36, 6.55, 0.3, f"What each timer shows when the light turns green, after a {wait:.0f} s wait. "
+                                 "Photographs are generated images.", 10.5, GREY)
 block(one, 0.92, 5.9, 11.55, 0.66, PANEL)
-text(one, 1.15, 6.07, 11.1, 0.35, [[("Research question   ", True, TEAL), (QUESTION, False, INK)]], 16.5)
+text(one, 1.15, 6.09, 11.1, 0.35, [[("Research question   ", True, TEAL), (QUESTION, False, INK)]], 13.5)
 script_1 = (
-    "I run with a timer, and every red light spoils it. The timer keeps counting while I stand, so a typical "
-    f"{wait:.0f}-second wait goes into my time and my average pace drops. Today I have two ways to stop that. I can "
-    f"pause by hand: a keystroke-level model with Fitts’ law gives about {hand_one:.0f} seconds before the pause "
-    "lands, and the timer counts all of them. Or the timer can pause from GPS, but it needs about two readings to "
-    f"notice, and loses {plain[LOSS]:.0f}. So my question is: at a red light, which way of pausing loses the least time?")
+    f"I run with a timer, and every red light spoils it. The timer keeps counting while I stand, so a typical "
+    f"{wait:.0f}-second wait goes into my time. Today runners leave the timer running, pause it by hand, which means "
+    f"taking the phone out at every light, about {hand_one:.0f} seconds, or let the app pause from GPS, which only "
+    "reacts once they have stood still for a while. But the lights are not random. I stop at the same ones every "
+    "week, and so do other runners. So my question is: can a timer that remembers crossings leave less of the wait on "
+    "the clock than the ways runners pause today?")
 notes(one, f"{TIMES[0]}. " + script_1)
 
 # ---------------------------------------------------------------- 2. research approach
-two = frame_slide("Six ways to pause, timed on the same stops", "Research approach", 2)
+two = frame_slide("Remember the crossing, count from arrival", "Research approach", 2)
 picture(two, "model.png", 0.72, 1.92, 6.1)
 text(two, 0.95, 5.62, 5.9, 0.3, "How my timer works. Teal: timer state. Dark: decision. White: data.", 12, GREY)
 text(two, 0.95, 5.95, 5.9, 0.3, "Thin arrows carry data; thick arrows are the timer changing state.", 12, GREY)
 steps = [
-    ("Replay public runs", f"{scan['runs']:,} Endomondo runs by {scan['runners']} runners; {POP['visits']:,} visits to "
-                           f"{scan['signalized']} signalized crossings, {n_stops} of them real stops."),
-    ("Time each way on the same stops", "Timer left running, a plain GPS pause, a back-dated GPS pause and my "
-                                        "timer: seconds of the wait still counted."),
-    ("Predict pausing by hand", f"Keystroke-level model with Fitts’ law: the timer counts {hand_one:.0f} s "
-                                "before the pause lands."),
-    (f"Test {len(LMS)} language models", "Five open models answer RUN or PAUSE from the last three GPS speeds: an "
-                                         "offline test on every recorded visit."),
-    ("My timer: the crossing-memory pause", "Remembers mapped crossings where a runner has stopped, counts from my arrival and takes the wait back."),
+    ("Act on arrival", "Where runners have stopped before, count from my arrival. If I stop, the whole wait comes off."),
+    ("A working app", "Runs on the phone’s GPS, saves crossings from the map, and I can overrule it with one tap."),
+    ("Study 1: replay recorded runs", f"{scan['runs']:,} public runs: every way of pausing on the same {SM['stops']} stops."),
+    ("Study 2: runners at a real light", f"{N_RUN} runners × 4 ways of pausing, in Latin-square order, timed by "
+                                         "stopwatch."),
 ]
 for k, (head, body) in enumerate(steps):
-    y = 1.92 + k * 0.84
+    y = 1.92 + k * 1.02
     text(two, 7.35, y, 0.7, 0.4, f"0{k + 1}", 19, TEAL, bold=True)
     text(two, 8.1, y, 4.35, 0.35, head, 17, bold=True)
-    text(two, 8.1, y + 0.34, 4.35, 0.5, body, 12, GREY)
+    text(two, 8.1, y + 0.36, 4.35, 0.62, body, 12, GREY)
 script_2 = (
-    "I compared six ways of pausing on the same stops. The data is public Endomondo runs: about "
-    f"{round(scan['runs'], -3):,} runs, and {POP['visits']:,} visits to {scan['signalized']} signalized crossings. "
-    "For the timer left running, a plain GPS pause, a GPS pause that takes the wait back, and my own timer, I "
-    "replayed each run and counted the seconds of the wait still in the time. Pausing by hand I predicted with the "
-    "keystroke-level model. As a test I also asked five language models to decide from the last three GPS speeds. My timer, the crossing-memory pause, remembers the "
-    "crossings where a runner has stopped before. There it starts counting when I arrive, keeps checking GPS while paused, and once I "
-    "have moved away it takes the wait back off, as the diagram shows.")
+    "My answer is the crossing-memory pause. At a crossing where runners have stopped before, it starts counting the "
+    "moment I arrive. If I stop, the whole wait comes off my time. If the light is green and I run through, the count "
+    "is simply dropped. A new crossing is saved the first time I stop where the map shows traffic lights. It runs as a "
+    "web app on the phone, and I can overrule it with one tap. I tested it twice. First on "
+    f"{round(scan['runs'], -3):,} recorded public runs, where every way of pausing meets exactly the same stops, and "
+    "pausing by hand is predicted with the keystroke-level model and Fitts’ law. Then with "
+    f"{N_RUN} runners at a real traffic light, each using all four ways once, in a Latin-square order, timed with a stopwatch.")
 notes(two, f"{TIMES[1]}. " + script_2)
 
 # ---------------------------------------------------------------- 3. contribution and evaluation
-AVG_MINE = armed_bd["standing_counted_as_running_s_per_stop"]
-LEVEL = "level with" if abs(AVG_MINE - hand_two) <= 0.3 else "less than" if AVG_MINE < hand_two else "more than"
-ZERO = f"{100 * armed_bd['stops_with_nothing_left'] / armed_bd_stops:.0f}%"      # stops at which the whole wait is taken back
-OWN = D["Counted from arrival, own memory, first visits included"]["median_counted_s_per_stop"]   # one runner's own memory, as the app has it
-OWN_AVG = D["Counted from arrival, own memory, first visits included"]["standing_counted_as_running_s_per_stop"]
-three = frame_slide("At a saved crossing, my timer loses the least", "Contribution and evaluation", 3)
+three = frame_slide("At a real light, my timer was within a second", "Contribution and evaluation", 3)
 tiles = [
-    (f"{armed_bd[LOSS]:.0f} s", f"{hand_two:.0f} s", "left on the clock at a typical stop, against pausing by hand. "
-                                                    f"At {ZERO} of the stops nothing is left", AMBER),
-    (f"{AVG_MINE} s", f"{hand_two:.1f} s", f"on average, {LEVEL} pausing by hand. It misses {MISSED} of {SM['stops']} stops. "
-                                           f"A back-dated GPS pause: {quick_bd['standing_counted_as_running_s_per_stop']} s", AMBER),
-    (wrong_share(armed_bd), wrong_share(plain), "of run-throughs paused by mistake, against a GPS pause. "
-                                                f"A back-dated GPS pause: {wrong_share(quick_bd)}", AMBER),
+    (e("app"), e("strava"), f"off on average with runners, against Strava’s automatic pause. Pausing by hand: {e('hand')}"),
+    (e("app"), e("nike"), "against Nike Run Club’s automatic pause: close"
+                          + ("" if sig("nike") else f", and with {N_RUN} runners not a significant difference")),
+    (f"{armed_bd[LOSS]:.0f} s", f"{plain[LOSS]:.0f} s", f"left at a typical stop in the replay of {scan['runs']:,} runs, "
+                                                        "against a GPS pause, with crossings shared between runners"),
 ]
-text(three, 0.92, 1.56, 11.6, 0.3, f"These figures are with crossings shared between runners. My app keeps only my own: {OWN:g} s at a typical stop, "
-                                    f"{OWN_AVG} s on average.", 12, GREY)
-for k, (ours, theirs, caption, colour) in enumerate(tiles):
-    y = 1.98 + k * 1.2
-    text(three, 0.92, y, 4.4, 0.5, [[(ours, True, colour), ("   against   ", False, GREY, 13), (theirs, True, GREY)]], 27)
-    text(three, 0.92, y + 0.52, 4.5, 0.55, caption, 12, GREY)
-picture(three, "result.png", 5.55, 1.85, 6.95)
+for k, (ours, theirs, caption) in enumerate(tiles):
+    y = 1.86 + k * 1.22
+    text(three, 0.92, y, 4.4, 0.5, [[(ours, True, AMBER), ("   against   ", False, GREY, 13), (theirs, True, GREY)]], 27)
+    text(three, 0.92, y + 0.52, 4.5, 0.62, caption, 12, GREY)
+picture(three, "study.png", 5.55, 1.86, 6.95)
 for x, label, body in (
-        (0.92, "CONTRIBUTION", "The crossing-memory pause remembers crossings and takes the wait back. Its parts exist; to "
-                               f"my knowledge no run timer combines them. Tested against five other ways on {scan['runs']:,} runs."),
-        (6.82, "EVALUATION", f"Seconds lost at a typical stop on {POP['visits']:,} crossing visits; paired t-tests "
-                             f"across runners, {ALL_P}. Hand cost by keystroke-level model and Fitts’ law.")):
+        (0.92, "CONTRIBUTION", "The crossing-memory pause: a run timer that acts on arrival at remembered crossings, as a "
+                               "working app. Its parts exist; to my knowledge no run timer combines them."),
+        (6.82, "EVALUATION", f"Study 1: replay of {scan['runs']:,} runs, paired t-tests across runners. Study 2: {N_RUN} "
+                             f"runners within-subjects, Latin square; repeated-measures ANOVA F({AN['df1']}, {AN['df2']}) = "
+                             f"{AN['f']:.1f}, {pp(AN)}.")):
     block(three, x, 5.58, 5.65, 1.14, PANEL)
     text(three, x + 0.2, 5.67, 5.3, 1.0, [[(label, True, TEAL, 11)], [(body, False, INK)]], 12.5, spacing=1.12)
 script_3 = (
-    f"Here is the answer: with crossings shared between runners, my timer loses the least at a typical red light. Of a typical {wait:.0f}-second stop, the timer "
-    f"left running loses all {wait:.0f} seconds, five language models {LLM_AVG:.0f} on average, a plain GPS pause "
-    f"{plain[LOSS]:.0f}, pausing by hand {hand_two:.0f}, and my timer {armed_bd[LOSS]:.0f}. Why: at a saved crossing it "
-    f"counts the wait from my arrival and takes it back. On average it leaves "
-    f"{AVG_MINE} seconds, {LEVEL} pausing by hand. By mistake it pauses {wrong_share(armed_bd)} of run-throughs, fewer than a GPS "
-    f"pause at {wrong_share(plain)}. The limit: my app keeps only my own crossings, so the first "
-    f"stop at a crossing is not helped. Then a typical stop leaves {OWN:g} seconds, and over all stops a back-dated GPS pause "
-    "leaves less on the clock, though it pauses more by mistake. GPS only, mostly Danish runners. Next: the phone’s motion sensor.")
+    f"Here is the result with runners. Pausing by hand was off by {ERR['hand']['mean']:.1f} seconds on average, almost "
+    f"exactly what the keystroke-level model predicts. Strava’s automatic pause was off by {ERR['strava']['mean']:.1f}. "
+    f"Nike Run Club’s came close, at {ERR['nike']['mean']:.1f}. My timer was off by {ERR['app']['mean']:.1f} seconds, and "
+    f"within {WORST_APP:.1f} of a second in every run. Against Strava and pausing by hand the difference is significant"
+    + ("; against Nike too." if sig("nike") else f"; against Nike, {N_RUN} runners are not enough to tell.")
+    + f" The replay agrees: at a saved crossing my timer leaves nothing of a typical wait, against {plain[LOSS]:.0f} seconds "
+    "for a GPS pause. The limit: that needs crossings shared between runners, and my app keeps only my own, so the first "
+    "stop at a crossing is not helped. Next: share the crossings between runners, and a bigger study.")
 notes(three, f"{TIMES[2]}. " + script_3)
 deck.save(SUBMISSION / "running-timer.pptx")
 
@@ -243,13 +249,12 @@ with tempfile.TemporaryDirectory() as tmp:
     images = [base64.b64encode(p.read_bytes()).decode() for p in sorted(Path(tmp).glob("slide-*.png"))]
 assert len(images) == 3, images
 alts = [
-    f"A red light spoils my run timer. Of a typical {wait:.0f}-second wait, a timer left running counts all of it, a "
-    f"plain GPS pause {plain[LOSS]:.0f} seconds, and pausing by hand {hand_two:.0f} seconds.",
-    f"Four ways to pause, timed on the same stops: {scan['runs']:,} public runs, {POP['visits']:,} visits to "
-    f"{scan['signalized']} signalized crossings; pausing by hand predicted with a keystroke-level model.",
-    f"Seconds lost at a typical stop: timer left running {wait:.0f}, language models {LLM_AVG:.0f} on average, plain GPS pause {plain[LOSS]:.0f}, by hand "
-    f"{hand_two:.0f}, my timer {armed_bd[LOSS]:.0f}. Runners stop {pct(own_often)} of the time where their own history "
-    f"says often and {pct(own_rare)} where it says rarely."]
+    f"A red light should not count as running. A typical wait is {wait:.0f} seconds; runners stop at the same lights every "
+    f"week. Research question: {QUESTION}",
+    f"Remember the crossing, count from arrival: the timer’s diagram, a working app, a replay of {scan['runs']:,} runs, "
+    f"and a study with {N_RUN} runners at a real traffic light.",
+    f"At a real light, my timer was within a second. Seconds off on average with runners: by hand {e('hand')}, Strava "
+    f"{e('strava')}, Nike Run Club {e('nike')}, the crossing-memory pause {e('app')}."]
 sections = "".join(
     f'<section aria-label="Slide {i}" {"" if i == 1 else "hidden"}><img alt="{html.escape(alt, quote=True)}" '
     f'src="data:image/png;base64,{image}"></section>' for i, (alt, image) in enumerate(zip(alts, images), 1))
@@ -260,6 +265,9 @@ def cells(values, tag="td"):
 
 
 tables = [
+    ("The study with runners: seconds off, either way, by runner.", ["Way of pausing", "Average", "Each runner"],
+     [[STUDY["names"][c], e(c), ", ".join(f"{x:+.1f}" for x in STUDY["wait_left_s"][c]["by_runner"])] for c in
+      sorted(STUDY["order"], key=lambda c: ERR[c]["mean"])]),
     ("Memory is the share of earlier visits to a crossing that were stops.",
      ["Memory built from", "Visits", "Stops", "AUC", "Stops, memory 5% or less", "Stops, memory over 40%"],
      [[n.capitalize(), f"{a['visits']:,}", f"{a['stops']:,}", f"{a['auc']:.2f}",
@@ -311,11 +319,19 @@ concepts = [
      "Gemma is tested with and without memory."),
     ("Summative evaluation", "14", "The design is judged on how well it performs against benchmarks, not explored for fixes."),
     ("Controlled experiment: hypothesis and variables", "16",
-     "Hypothesis: a timer that counts from arrival at remembered crossings loses less time than the ways runners have today, "
-     "and makes fewer wrong pauses than a GPS pause back-dated without memory. Independent variable: the "
-     "pause method. Dependent variables: stops caught, run-throughs wrongly paused and seconds lost."),
+     "Study 2. Hypothesis: at a crossing it has saved, the app’s timing error is smaller than Strava’s automatic pause, "
+     "Nike Run Club’s automatic pause and pausing by hand. Independent variable: the way of pausing, four levels. "
+     "Dependent variable: the timing error, how far the time taken off was from the real wait, either way."),
     ("Within-subjects design", "16",
-     f"Every method is replayed on the same {POP['visits']:,} crossing visits, so each visit is its own control."),
+     f"Study 2: every runner used all four ways. Study 1: every method is replayed on the same {POP['visits']:,} crossing "
+     "visits, so each visit is its own control."),
+    ("Counterbalancing with a Latin square", "17",
+     "The order of the four ways was balanced with a 4 × 4 Latin square, so each way came first, second, third and "
+     "fourth once, and learning or tiring cannot favour one of them."),
+    ("Pilot study", "17", "The procedure was tried by me at the light before the runners, which also saved the crossing."),
+    ("One-way repeated-measures ANOVA, then paired t-tests", "20",
+     f"Study 2: F({AN['df1']}, {AN['df2']}) = {AN['f']:.1f}, {pp(AN)}; then the app against each other way with paired "
+     "t-tests: " + "; ".join(f"{STUDY['names'][c].split(',')[0]} t({ST[c]['df']}) = {ST[c]['t']}, {pp(ST[c])}" for c in ST) + "."),
     ("Internal and external validity", "16",
      "Internal: the same visits for every method, memory built from earlier days only, a random-arming control, and "
      "each runner tested only at crossings chosen by other runners’ stops. External: GPS only, one point about "
@@ -336,7 +352,7 @@ questions = [
      "the run on a street map, asks OpenStreetMap when I stop at a new place, pauses only if that place is a crossing, "
      "and keeps the saved crossings on the phone. There is no pausing by hand; I can overrule the timer either way with one tap. Three replays are built in, "
      "so it can be shown indoors. On the recorded visits to saved crossings the app’s rule makes the same pauses as my "
-     f"test on {_app['saved']['identical'] / _app['saved']['visits']:.1%} of them. It has been run on replays and with simulated positions, not yet on an outdoor run."),
+     f"test on {_app['saved']['identical'] / _app['saved']['visits']:.1%} of them. It was used outdoors on a phone in the study with runners."),
     ("Your test pools every runner’s memory. What if the timer only has my own?",
      f"Then it is weaker, and I say so in the report. Replaying every visit in order with each runner’s memory starting empty, "
      f"the timer leaves {D['Counted from arrival, own memory, first visits included']['median_counted_s_per_stop']:g} s at a typical stop and "
@@ -371,14 +387,18 @@ questions = [
      "pause back-dated without memory, by hand, and my timer that counts from arrival. The dependent variables are stops caught, run-throughs "
      "wrongly paused and seconds lost per stop."),
     ("Is this a within-subjects design?",
-     f"In effect yes. Every method is replayed on the same {POP['visits']:,} crossing visits, so differences between "
+     f"Yes, both studies. In Study 2 each of the {N_RUN} runners used all four ways, in an order balanced by a Latin "
+     f"square. In Study 1 every method is replayed on the same {POP['visits']:,} crossing visits, so differences between "
      "visits cancel out."),
     ("Are the differences statistically significant?",
      "Yes. I ran paired t-tests with the runner as the subject, so repeated visits by one runner count once. "
      f"Seconds lost, plain GPS pause against my timer: t({TESTS[4]['df']}) = {TESTS[4]['t']}. Wrong pauses, acting on "
      f"every low reading against my timer: t({TESTS[5]['df']}) = {TESTS[5]['t']}. Stops caught, arming by memory "
      f"against arming at random: t({TESTS[0]['df']}) = {TESTS[0]['t']}. All give p below {'0.001' if max(x['p'] for x in TESTS) < 0.001 else '0.01'}, so I reject the null "
-     "hypothesis each time. These tests are on runner averages."),
+     "hypothesis each time. These tests are on runner averages. In Study 2 a one-way repeated-measures ANOVA found a "
+     f"difference between the four ways, F({AN['df1']}, {AN['df2']}) = {AN['f']:.1f}, {pp(AN)}; the paired t-tests then "
+     "give the app against " + "; against ".join(f"{STUDY['names'][c].split(',')[0]}: t({ST[c]['df']}) = {ST[c]['t']}, "
+                                                 f"{pp(ST[c])}" for c in ST) + "."),
     ("Why a paired t-test?",
      "Each comparison has one factor with two levels, and the same runners appear under both, which is the paired "
      "case from the lectures. With three or more methods at once it would be an ANOVA."),
@@ -389,8 +409,23 @@ questions = [
      "The lecture’s keystroke-level example is for a desktop. I took the values from the phone version of the model "
      "by Holleis and colleagues (CHI 2007), which keeps the original 1.35 s and adds the step for taking the phone out."),
     ("Did you collect user data?",
-     "No. Everything is replayed from the public Endomondo collection released by the FitRec project, and the "
-     "hand-pause cost comes from a predictive model."),
+     f"Yes, in Study 2: {N_RUN} runners each ran a 100 m route through one traffic light four times, once with each way of "
+     "pausing, and an observer timed the wait and the run with a stopwatch. Study 1 replays the public Endomondo "
+     "collection released by the FitRec project."),
+    ("How did you measure the real wait?",
+     "An observer at the light used a stopwatch: the wait runs from the moment the runner stops at the curb to the "
+     "moment they step off on green, and the run from start to finish. The time an app took off is the run’s total minus "
+     "the run time the app shows, and its error is how far that is from the wait."),
+    ("Why count taking off too much as an error?",
+     "Because then real running is missing from the time, which is just as wrong as waiting left on it. My timer took "
+     f"off slightly more than the wait in some runs, at most {WORST_APP:.1f} s, because it counts from arrival."),
+    ("Nike Run Club was nearly as good. So why your timer?",
+     f"Nike’s automatic pause was off by {e('nike')} and mine by {e('app')}; with {N_RUN} runners that difference is not "
+     "significant, and I say so. How Nike detects a stop is not published. Mine needs no tuning to a phone: it acts on "
+     "where the runner is, and the app shows and lets the runner overrule every decision."),
+    ("Are four runners enough?",
+     f"For the big differences, yes: against Strava and pausing by hand the tests give {pp(ST['strava'])} and {pp(ST['hand'])}. "
+     "Not for a difference of a second, as with Nike. A bigger study, on more lights, is the next step."),
     ("Why is there no accelerometer?",
      "The data has GPS only. I searched the public repositories and found no dataset with many runners, "
      "accelerometer and GPS together. The report lists the accelerometer as future work and makes no claim about it."),
@@ -453,13 +488,11 @@ questions = [
     ("What kind of evaluation is this? Is it a heuristic evaluation?",
      "No. A heuristic evaluation is a few experts inspecting an interface against usability heuristics (Lectures 14 and 15). "
      "This is a summative, quantitative evaluation: it asks whether the design works and is better than existing solutions, "
-     "by comparing designs on measurable aspects, here time and errors (Lecture 14). It follows the steps of a controlled "
-     "experiment (Lecture 16): a testable hypothesis, one independent variable, the way of pausing, and dependent variables, "
-     "seconds lost, stops missed and wrong pauses, with every way replayed on the same visits and paired t-tests across "
-     "runners. The difference from a user study is that the participants’ runs were recorded earlier and replayed; no one "
-     "used the timer live. Pausing by hand is predicted with the keystroke-level model and Fitts’ law (Lectures 3 to 8). "
-     "In the report guidelines’ terms the validation is performance testing against re-implemented existing ways; it is "
-     "not user testing."),
+     "by comparing them on time and errors (Lecture 14). It has two parts. Study 1 replays recorded runs, with every way of "
+     "pausing on the same visits and pausing by hand predicted with the keystroke-level model and Fitts’ law. Study 2 is a "
+     "controlled experiment with users (Lectures 16 and 17): a testable hypothesis, the way of pausing as the independent "
+     "variable, the timing error as the dependent variable, a within-subjects design counterbalanced by a Latin square, a "
+     "pilot run first, and a repeated-measures ANOVA followed by paired t-tests (Lecture 20)."),
     ("Does the memory matter, or would the map alone do?",
      f"It matters for wrong pauses, and the map alone leaves less waiting on. In my first test the two look alike, "
      f"{MAP_ONLY['standing_counted_as_running_s_per_stop']} s against {armed_bd['standing_counted_as_running_s_per_stop']} s on average, but that test only "
@@ -474,7 +507,7 @@ questions = [
      "runner had already saved. I sorted those stops by cause and two causes could be fixed: the runner stopped at another corner of the "
      "junction, or had drifted more than twelve metres before the slow reading came. So a saved crossing now covers the whole junction, "
      "and a slow reading there always pauses. Because I chose the changes on this same data, the gain is partly fitted to it. "
-     "It needs an independent test, which is why a study with runners is the next step."),
+     "The study with runners is that independent test, though a small one."),
     ("How do you know the runner is not just running slowly at 1 m/s?",
      "1 m/s is slower than a walk. A comfortable adult walk is 1.3 to 1.5 m/s (Bohannon, 1997) and people start to run "
      f"at about 2 m/s (Hreljac, 1993). In my data {pct(mem['part_b_speed_readings']['running through']['share_2_mps_or_more'])} "
@@ -492,8 +525,8 @@ questions = [
      f"{SG['passes_paused'] - SM['passes_paused']} wrong pauses. Errors when pausing by hand were not measured: the "
      "keystroke-level estimate only times a successful pause."),
     ("What would you do next?",
-     "Record runs on a route with traffic lights, with the phone logging accelerometer and GPS and each stop marked "
-     "by a button press, and repeat the same tests on that data."),
+     "Share saved crossings between runners, so the first visit is helped too, and run a bigger study: more runners, "
+     "more lights, and runs on their own routes over several weeks."),
 ]
 rows = "\n".join(f"| {name} | {lecture} | {use} |" for name, lecture, use in concepts)
 asked = "\n".join(f"- **{q}** {a}" for q, a in questions)

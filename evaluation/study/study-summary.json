@@ -1,11 +1,11 @@
 {
- "placeholder": true,
+ "placeholder": false,
  "runners": 4,
  "runs": 16,
  "real_wait_s": {
-  "mean": 32.6,
-  "shortest": 25.0,
-  "longest": 41.0
+  "mean": 40.2,
+  "shortest": 6.0,
+  "longest": 77.0
  },
  "order": [
   "strava",
@@ -21,76 +21,118 @@
  },
  "wait_left_s": {
   "strava": {
-   "mean": 10.5,
-   "sd": 1.29,
+   "mean": 6.2,
+   "sd": 0.41,
    "by_runner": [
-    11.0,
-    9.0,
-    12.0,
-    10.0
+    5.8,
+    6.6,
+    5.9,
+    6.5
    ]
   },
   "nike": {
-   "mean": 13.5,
-   "sd": 1.29,
+   "mean": 1.03,
+   "sd": 0.88,
    "by_runner": [
-    14.0,
-    12.0,
-    13.0,
-    15.0
+    2.3,
+    0.6,
+    0.3,
+    0.9
    ]
   },
   "hand": {
-   "mean": 5.75,
-   "sd": 0.96,
+   "mean": 7.1,
+   "sd": 0.8,
    "by_runner": [
-    6.0,
-    5.0,
-    7.0,
-    5.0
+    6.1,
+    7.7,
+    7.8,
+    6.8
    ]
   },
   "app": {
-   "mean": 1.75,
-   "sd": 0.96,
+   "mean": -0.15,
+   "sd": 0.35,
    "by_runner": [
-    1.0,
-    2.0,
-    1.0,
-    3.0
+    -0.5,
+    0.1,
+    -0.4,
+    0.2
+   ]
+  }
+ },
+ "error_s": {
+  "strava": {
+   "mean": 6.2,
+   "sd": 0.41,
+   "by_runner": [
+    5.8,
+    6.6,
+    5.9,
+    6.5
+   ]
+  },
+  "nike": {
+   "mean": 1.03,
+   "sd": 0.88,
+   "by_runner": [
+    2.3,
+    0.6,
+    0.3,
+    0.9
+   ]
+  },
+  "hand": {
+   "mean": 7.1,
+   "sd": 0.8,
+   "by_runner": [
+    6.1,
+    7.7,
+    7.8,
+    6.8
+   ]
+  },
+  "app": {
+   "mean": 0.3,
+   "sd": 0.18,
+   "by_runner": [
+    0.5,
+    0.1,
+    0.4,
+    0.2
    ]
   }
  },
  "anova": {
-  "f": 85.93,
+  "f": 90.81,
   "df1": 3,
   "df2": 9,
-  "p": 6.066743569710155e-07
+  "p": 4.774663255069728e-07
  },
  "tests": [
   {
    "against": "strava",
    "name": "Strava, automatic pause",
-   "mean_difference_s": -8.75,
-   "t": -8.49,
+   "mean_difference_s": -5.9,
+   "t": -20.04,
    "df": 3,
-   "p": 0.0034328726810420947
+   "p": 0.0002715275713744666
   },
   {
    "against": "nike",
    "name": "Nike Run Club, automatic pause",
-   "mean_difference_s": -11.75,
-   "t": -18.68,
+   "mean_difference_s": -0.72,
+   "t": -1.83,
    "df": 3,
-   "p": 0.0003350898201498461
+   "p": 0.16499221834919534
   },
   {
    "against": "hand",
    "name": "Pausing by hand",
-   "mean_difference_s": -4.0,
-   "t": -4.38,
+   "mean_difference_s": -6.8,
+   "t": -14.96,
    "df": 3,
-   "p": 0.022006046490798306
+   "p": 0.0006484935593068818
   }
  ]
 }

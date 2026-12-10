@@ -244,7 +244,7 @@ APP_FIG = _h / _w                                                    # the pictu
 _study = ROOT / "evaluation" / "study" / "study-summary.json"          # from evaluation/study/study.py
 STUDY = json.loads(_study.read_text()) if _study.exists() else None
 HOLD = ' <font color="#A74322"><b>[placeholder]</b></font>' if STUDY and STUDY["placeholder"] else ""
-_left = lambda c: f"{STUDY['wait_left_s'][c]['mean']:.1f} s"
+_left = lambda c: f"{STUDY['error_s'][c]['mean']:.1f} s"         # how far off each way of pausing was, either way
 # ---------------------------------------------------------------- title and abstract
 p("The crossing-memory pause: a run timer that remembers the crossing", style("Georgia", 27, 32, 4))
 p(f"Which way of pausing loses the least time at a red light? A comparison on public GPS recordings of {scan['runners']} runners",
@@ -264,8 +264,8 @@ p("A run timer keeps counting while the runner waits at a red light, so the wait
   f"clock, against {med(one):.0f} s for a GPS pause and an estimated {hand_stop:.0f} s for pausing by hand, and it "
   "pauses fewer runners who run through. The gain depends on the memory: one that starts empty, as on a single phone, "
   "helps only from the second visit to a crossing."
-  + (f" In a controlled experiment with {STUDY['runners']} runners at a real traffic light, the app left {_left('app')} of "
-     f"the wait on the clock, against {_left('strava')} for Strava, {_left('nike')} for Nike Run Club and {_left('hand')} "
+  + (f" In a controlled experiment with {STUDY['runners']} runners at a real traffic light, the app’s time was off by "
+     f"{_left('app')} on average, against {_left('nike')} for Nike Run Club, {_left('strava')} for Strava and {_left('hand')} "
      f"for pausing by hand.{HOLD}" if STUDY else "")
   + " A timer that knows where people stop can act before the stop is proven, and let them overrule it.")
 MUTE = True           # from here to the short report below, nothing is printed
@@ -1146,37 +1146,49 @@ if STUDY:
     _won = [x for x in _ts if _sig(x) and x["mean_difference_s"] < 0]          # where the app left significantly less
     _short = {"strava": "Strava", "nike": "Nike Run Club", "hand": "pausing by hand"}
     _list = lambda xs: xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    _E = STUDY["error_s"]; _S = STUDY["wait_left_s"]
+    _closer = sum(a < b for a, b in zip(_E["app"]["by_runner"], _E["nike"]["by_runner"]))
+    _over = sorted(-x for x in _S["app"]["by_runner"] if x < 0)                 # runs where the app took off more than the wait
     h1("Study 2: Runners at a real traffic light")
     if STUDY["placeholder"]:
         box('<font color="#A74322"><b>Placeholder values.</b> The experiment has not been run yet. Every number in this '
             "section, and Figure 5, is made up to show the layout, and will be replaced by the measured runs.</font>")
-    figure("fig-study.png", WIDTH * 2.25 / 7.0,
-           "Figure 5. The wait left on the clock in the experiment with runners, by way of pausing."
-           + (" Placeholder values." if STUDY["placeholder"] else ""))
+    figure("fig-study.png", WIDTH * 2.45 / 7.0,
+           "Figure 5. How far off each way of pausing was in the experiment with runners: the time it took off against the "
+           "real wait." + (" Placeholder values." if STUDY["placeholder"] else ""))
 
     p("A replay cannot show whether the timer works on a phone, in a runner’s hand, at a real light, or how it compares "
       "with the apps runners actually use. The second study tests exactly that, as a controlled experiment.")
     h2("Hypothesis and variables",
-       "<b>Hypothesis.</b> At a crossing it has saved, the app leaves less of the wait on the clock than the automatic "
-       "pause of Strava, the automatic pause of Nike Run Club, and pausing by hand. The independent variable is the way "
-       "of pausing, with these four levels. The dependent variable is the wait left on the clock: the real wait, timed "
-       "with a stopwatch by an observer at the light, minus the time the app took off.")
+       "<b>Hypothesis.</b> At a crossing it has saved, the app’s timing error is smaller than that of the automatic pause of "
+       "Strava, the automatic pause of Nike Run Club, and pausing by hand. The independent variable is the way of pausing, "
+       "with these four levels. The dependent variable is the timing error: how far the time an app took off was from the "
+       "real wait, in either direction. Leaving part of the wait on the clock and taking off running time are both errors.")
     h2("Protocol",
-       f"{STUDY['runners']} runners each ran a short route through one traffic light that OpenStreetMap has mapped, "
-       "starting and finishing 50 m from it, once with each way of pausing. The design is within-subjects, with the order "
-       f"balanced by a 4 × 4 Latin square, {STUDY['runs']} runs in all. Every run used the same phone, and one earlier pass "
-       "had saved the crossing in the app. The procedure was first tried in a pilot run by the author. The real wait was "
+       f"{STUDY['runners']} runners each ran a 100 m route through one traffic light that OpenStreetMap has mapped: 40 m to "
+       "the light, 20 m across, and 40 m beyond. Each ran it once with each way of pausing: the app; Strava with Auto-Pause "
+       "on; Nike Run Club with Auto-Pause on; and Strava with Auto-Pause off, paused and resumed by hand. The design is "
+       f"within-subjects, with the order balanced by a 4 × 4 Latin square, {STUDY['runs']} runs in all. One earlier pass had "
+       "saved the crossing in the app, and the procedure was first tried by the author. An observer at the light timed each "
+       "run with a stopwatch: the real wait, from stopping at the curb to stepping off, and the time from start to finish. "
+       "The time an app took off is that start-to-finish time minus the run time the app showed. The real wait was "
        f"{STUDY['real_wait_s']['mean']:.0f} s on average ({STUDY['real_wait_s']['shortest']:.0f} to "
        f"{STUDY['real_wait_s']['longest']:.0f} s).{HOLD}")
     h2("Result",
-       f"The app left {_left('app')} of the wait on the clock on average, against {_left('strava')} for Strava, "
-       f"{_left('nike')} for Nike Run Club and {_left('hand')} for pausing by hand (Figure 5). A one-way repeated-measures "
-       f"ANOVA {'found' if _sig(_an) else 'did not find'} a difference between the four ways, F({_an['df1']}, {_an['df2']}) = "
-       f"{_an['f']}, {_pp(_an)}. In paired t-tests the app against "
+       f"The app’s time was off by {_left('app')} on average, against {_left('nike')} for Nike Run Club, {_left('strava')} for "
+       f"Strava and {_left('hand')} for pausing by hand (Figure 5). Strava and pausing by hand left part of the wait on the clock "
+       "in every run. Pausing by hand cost about as much as the keystroke-level model predicts (Table 1), because the runner "
+       "first had to take out the phone. The app was within a second of the real wait in every run"
+       + (f"; in {len(_over)} of {STUDY['runners']} it took off a little more than the wait ("
+          + " and ".join(f"{x:.1f} s" for x in _over) + "), as counting from arrival can" if _over else "") + ". "
+       f"A one-way repeated-measures ANOVA {'found' if _sig(_an) else 'did not find'} a difference between the four ways, "
+       f"F({_an['df1']}, {_an['df2']}) = {_an['f']}, {_pp(_an)}. In paired t-tests the app against "
        + "; against ".join(f"{_short[x['against']]}: t({x['df']}) = {str(x['t']).replace('-', '−')}, {_pp(x)}" for x in _ts) + ". "
        + ("The hypothesis holds for these runners at this light." if len(_won) == len(_ts) else
-          f"The hypothesis holds against {_list([_short[x['against']] for x in _won])} only." if _won else
-          "The hypothesis is not supported by these runs.") + HOLD)
+          f"The hypothesis holds against {_list([_short[x['against']] for x in _won])}. "
+          + (f"Against Nike Run Club the app was closer in {_closer} of {STUDY['runners']} runs, but with "
+             f"{STUDY['runners']} runners the difference is not significant." if "nike" not in [x["against"] for x in _won] else "")
+          if _won else "The hypothesis is not supported by these runs.") + HOLD)
 h1("Discussion")
 h2("Answering the question",
    "At a crossing it has saved, the crossing-memory pause leaves less of a red-light wait on the clock than the ways "
@@ -1184,7 +1196,11 @@ h2("Answering the question",
    "timer knows where a stop is likely, so it does not have to wait for the stop to be proven. Much of the step from a "
    "plain GPS pause comes from taking the wait back at all, which needs no memory; the memory adds the last seconds and "
    "fewer pauses by mistake. The answer is no on a first visit: a memory that starts empty, as on a single phone, cannot "
-   "help the first stop at a crossing, and over all visits it is then only level with a back-dated GPS pause.")
+   "help the first stop at a crossing, and over all visits it is then only level with a back-dated GPS pause."
+   + (f" At a real light, with runners, the app was within a second of the real wait every time, while Strava and pausing by "
+      f"hand were {STUDY['error_s']['strava']['mean']:.0f} to {STUDY['error_s']['hand']['mean']:.0f} s off. Nike Run Club’s "
+      "automatic pause came within about a second as well: both running apps did better than the GPS pause replayed in "
+      "Study 1, so a well-tuned automatic pause is a closer rival than the replay suggests." if STUDY and not STUDY["placeholder"] else ""))
 h2("Implications for design",
    "<b>Use what is known about a place to act before the evidence is in.</b> Activity trackers decide from motion alone, "
    "and motion is late. Places where people reliably stop, wait or turn are known in advance and can tell a system what "
@@ -1201,7 +1217,9 @@ h2("Limitations and future work",
    f"drift brought that down to {_rc['both changes']['stops_never_paused']}, so those results are partly fitted to the "
    "data that tests them. The recorded runs have one GPS reading about every six seconds and come mostly from Denmark, "
    "2010 to 2015, and pausing by hand is an estimate. "
-   + (f"Study 2 is small: {STUDY['runners']} runners, one traffic light, one phone, and always a crossing already saved. "
+   + (f"Study 2 is small: {STUDY['runners']} runners, one traffic light, one run with each way of pausing, and always a "
+      "crossing already saved. A stopwatch in an observer’s hand is accurate to a few tenths of a second, about the size of "
+      "the app’s own error, so Study 2 cannot tell the app and Nike Run Club apart. "
       if STUDY else "Nobody has yet used the timer on a run. ")
    + "Future work is to share saved crossings between runners, to use the phone’s motion sensor to see the moment a "
    "runner stops, and to follow runners on their own routes over several weeks, where first visits count too.")
@@ -1211,9 +1229,9 @@ p("A run timer that waits for proof of a stop gives part of every red light to t
   "remembers where runners stop, so it can act the moment the runner arrives, and take the whole wait back. At a "
   f"crossing it has saved it leaves {med(mine):.0f} s of a typical wait on the clock, against {hand_stop:.0f} s for "
   f"pausing by hand and {med(one):.0f} s for a GPS pause, and pauses fewer runners who run through."
-  + (f" At a real light, with runners, the app left {_left('app')} of the wait, less than Strava, Nike Run Club or "
-     f"pausing by hand.{HOLD}" if STUDY and all(STUDY['wait_left_s']['app']['mean'] < STUDY['wait_left_s'][c]['mean']
-                                                for c in ('strava', 'nike', 'hand')) else "")
+  + (f" At a real light, with runners, the app’s time was off by {_left('app')} on average, against {_left('strava')} for "
+     f"Strava and {_left('hand')} for pausing by hand; Nike Run Club’s automatic pause, at {_left('nike')}, was close enough "
+     f"that {STUDY['runners']} runners cannot separate the two.{HOLD}" if STUDY else "")
   + " Its limit is the first visit, which a memory shared between runners would remove. The lesson reaches beyond "
   "running: a system that knows where people stop can act before the stop is proven, as long as the person can "
   "overrule it.")
@@ -1226,12 +1244,12 @@ p("<b>Acknowledgements.</b> Course context: X. Bi, CSE 518. The app is in timer/
 check = MY_CHECK or ('<font color="#A74322"><i>[Before submitting: add one sentence here on how you checked or '
                      "revised the AI-generated material.]</i></font>")
 p("<b>AI usage statement.</b> I used OpenAI Codex (desktop app, model gpt-6.2-astra) in the early stages and "
-  "Anthropic Claude Code (Claude Fable 5.2) for the rest of this project. They searched for datasets, wrote the "
+  "Anthropic Claude Code (Claude Fable 5.2, then Claude Opus 5.5) for the rest of this project. They searched for datasets, wrote the "
   "scanning and scoring code and the app, ran the analysis, and drafted the slides, the video and this report. The three "
   "photographs in Figure 1 are generated images, made with OpenAI ChatGPT. The five language "
   "models under test (Gemma 3 27B, Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and Mistral Small 24B, run with Ollama) wrote "
   "none of the project. The project idea, the choice of public "
-  "recordings and performance models over a user study, the design in which memory only flags a likely stop and motion "
+  "recordings and performance models, the design of the study with runners and the collection of its data, the design in which memory only flags a likely stop and motion "
   "decides, the rule that a crossing is saved when a runner stops where the map shows signals, the decision to leave the accelerometer out because the data lacks it, and the idea of giving back "
   f"the waiting time were mine. {check}", REF)
 story.append(Spacer(1, 4))
