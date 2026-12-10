@@ -23,7 +23,7 @@ XMAX = 8.0
 def bar(label, key):
     v = E[key]["mean"]
     mine = key == "app"
-    shown = "within stopwatch error" if v < STOPWATCH_S else f"{v:.0f} s"
+    shown = "≈ 0 s*" if v < STOPWATCH_S else f"{v:.0f} s"            # * the assumed stopwatch error, explained at the bottom
     width = 0 if v < STOPWATCH_S else 100 * v / XMAX
     return (f'<div class="row{" mine" if mine else ""}"><div class="lab">{html.escape(label)}</div><div class="track">'
             f'<div class="bar" style="width:{width:.1f}%"></div><span class="val" style="left:{width:.1f}%">{shown}</span>'
@@ -57,13 +57,13 @@ h2{{font-size:42px;line-height:1.15;letter-spacing:-.01em;margin:0 0 14px;max-wi
 <h2>With runners, my timer’s error was too small to measure.</h2>
 <p class="sub">Each runner ran through the same mapped light four times, once with each way of pausing, in a Latin-square
 order. An observer timed the real wait at the curb with a stopwatch.</p>
-<div class="chart"><div class="zone"><span class="zonelab">a stopwatch cannot tell this apart</span></div>
+<div class="chart">
 {"".join(bar(*r) for r in rows)}
 <div class="axis">{ticks}</div><div class="cap">Seconds off, either way: the time each took off against the real wait, average of {ST['runners']} runners</div></div>
 <div class="foot"><b>Statistics.</b> Repeated-measures ANOVA F({A['df1']}, {A['df2']}) = {A['f']:.1f}, {pp(A['p'])}. My timer against
 Strava and against pausing by hand: {pp(T['strava']['p'])}. Against Nike Run Club the difference is not significant with
-{ST['runners']} runners. <b>Precision.</b> A hand-held stopwatch is accurate to about a quarter of a second per press, so
-errors under about half a second are measuring error, not the app’s.</div>
+{ST['runners']} runners.<br><b>* Assumed measuring error.</b> We assume a hand-held stopwatch is off by up to about a quarter
+of a second per press, so an error under about half a second is treated as measuring error, not the app’s.</div>
 </div></body></html>"""
 Path(sys.argv[1]).write_text(page)
 print("wrote", sys.argv[1])

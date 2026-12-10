@@ -189,7 +189,7 @@ text(two, 0.95, 5.62, 5.9, 0.3, "How my timer works. Teal: timer state. Dark: de
 text(two, 0.95, 5.95, 5.9, 0.3, "Thin arrows carry data; thick arrows are the timer changing state.", 12, GREY)
 steps = [
     ("Act on arrival", "Where runners have stopped before, count from my arrival. If I stop, the whole wait comes off."),
-    ("A working app", "Runs on the phone’s GPS, saves crossings from the map, and I can overrule it with one tap."),
+    ("A working prototype", "Runs on the phone’s GPS, saves crossings from the map, and I can overrule it with one tap."),
     ("Study 1: replay recorded runs", f"{scan['runs']:,} public runs: every way of pausing on the same {SM['stops']} stops."),
     ("Study 2: runners at a real light", f"{N_RUN} runners × 4 ways of pausing, in Latin-square order, timed by "
                                          "stopwatch."),
@@ -203,7 +203,7 @@ script_2 = (
     "My answer is the crossing-memory pause. At a crossing where runners have stopped before, it starts counting the "
     "moment I arrive. If I stop, the whole wait comes off my time. If the light is green and I run through, the count "
     "is simply dropped. A new crossing is saved the first time I stop where the map shows traffic lights. It runs as a "
-    "web app on the phone, and I can overrule it with one tap. I tested it twice. First on "
+    "working prototype on the phone, and I can overrule it with one tap. I tested it twice. First on "
     f"{round(scan['runs'], -3):,} recorded public runs, where every way of pausing meets exactly the same stops, and "
     "pausing by hand is predicted with the keystroke-level model and Fitts’ law. Then with "
     f"{N_RUN} runners at a real traffic light, each using all four ways once, in a Latin-square order, timed with a stopwatch.")
@@ -225,7 +225,7 @@ for k, (ours, theirs, caption) in enumerate(tiles):
 picture(three, "study.png", 5.55, 1.86, 6.95)
 for x, label, body in (
         (0.92, "CONTRIBUTION", "The crossing-memory pause: a run timer that acts on arrival at remembered crossings, as a "
-                               "working app. Its parts exist; to my knowledge no run timer combines them."),
+                               "working prototype. Its parts exist; to my knowledge no run timer combines them."),
         (6.82, "EVALUATION", f"Study 1: replay of {scan['runs']:,} runs, paired t-tests across runners. Study 2: {N_RUN} "
                              f"runners within-subjects, Latin square; repeated-measures ANOVA F({AN['df1']}, {AN['df2']}) = "
                              f"{AN['f']:.1f}, {pp(AN)}.")):
@@ -256,7 +256,7 @@ assert len(images) == 3, images
 alts = [
     f"A red light should not count as running. A typical wait is {wait:.0f} seconds; runners stop at the same lights every "
     f"week. Research question: {QUESTION}",
-    f"Remember the crossing, count from arrival: the timer’s diagram, a working app, a replay of {scan['runs']:,} runs, "
+    f"Remember the crossing, count from arrival: the timer’s diagram, a working prototype, a replay of {scan['runs']:,} runs, "
     f"and a study with {N_RUN} runners at a real traffic light.",
     f"At a real light, my timer was within a second. Seconds off on average with runners: by hand {e('hand')}, Strava "
     f"{e('strava')}, Nike Run Club {e('nike')}, the crossing-memory pause {e('app')}."]
@@ -352,8 +352,8 @@ _app = json.loads((DATA / "app-check.json").read_text())          # the app's ru
 _mb = json.loads((DATA / "map-benchmark.json").read_text())      # the benchmark on crossings taken from the map
 _rc = json.loads((DATA / "rule-changes.json").read_text())       # the stops the first version missed, and the two changes
 questions = [
-    ("Is there an app, or only a test?",
-     "There is an app. It is a web app in the timer folder of the repository: it runs the rule on the phone’s GPS, shows "
+    ("Is there a working prototype, or only a test?",
+     "There is a working prototype. It runs in the phone’s browser, from the timer folder of the repository: it runs the rule on the phone’s GPS, shows "
      "the run on a street map, asks OpenStreetMap when I stop at a new place, pauses only if that place is a crossing, "
      "and keeps the saved crossings on the phone. There is no pausing by hand; I can overrule the timer either way with one tap. Three replays are built in, "
      "so it can be shown indoors. On the recorded visits to saved crossings the app’s rule makes the same pauses as my "

@@ -156,13 +156,12 @@ def draw(out):
         e, w = out["error_s"][c], out["wait_left_s"][c]
         ax.barh(y, e["mean"], height=0.56, color=TEAL if c == "app" else SAGE, zorder=2)
         ax.scatter(w["by_runner"], [y] * len(w["by_runner"]), s=18, color=INK, zorder=3, linewidths=0)
-        shown = "within stopwatch error" if e["mean"] < STOPWATCH_S else f"{e['mean']:.0f} s"
+        shown = "≈ 0 s*" if e["mean"] < STOPWATCH_S else f"{e['mean']:.0f} s"     # * the assumed stopwatch error (caption)
         ax.text(max(max(w["by_runner"]), e["mean"], STOPWATCH_S) + 0.4, y, shown, va="center", ha="left",
                 fontweight="bold", color=TEAL if c == "app" else INK)
     ax.set_yticks(ys)
     ax.set_yticklabels([out["names"][c] for c in order])
     ax.axvline(0, color=INK, linewidth=0.8, zorder=1)
-    ax.axvspan(-STOPWATCH_S, STOPWATCH_S, color="#E9ECF0", zorder=0, linewidth=0)       # what a hand-held stopwatch cannot resolve
     ax.set_xlabel("Timing error, seconds. Bar: average, either way. Dots: one runner each;\n"
                   "right of 0 = part of the wait left on the clock, left of 0 = more than the wait taken off")
     ax.margins(x=0.12)
