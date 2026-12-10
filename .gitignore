@@ -35,3 +35,4 @@ __pycache__/
 /submission/running-timer-video-silent.mp4
 # The recorded video predates the current app and results; it is added again once it has been re-recorded
 /submission/running-timer-video.mp4
+/submission/running-timer-demo-video.mp4
