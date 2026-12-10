@@ -139,7 +139,7 @@
       me: null, line: null, lineKind: null, last: null, follow: true };
     chart.on("dragstart", () => {                             // I moved the map myself: it stops following me until I ask
       if (!run || run.done) {                                 // before a run: the dot stays, the map stops moving with it
-        if (here.fix && document.body.dataset.view === "run") { here.follow = false; $("#recenter").hidden = false; }
+        if (here.seen && document.body.dataset.view === "run") { here.follow = false; $("#recenter").hidden = false; }
         return;
       }
       drawn.follow = false; $("#recenter").hidden = false;
@@ -225,7 +225,7 @@
     if (name !== "demo") sizeMap(null, false);              // a map pulled bigger in Demo goes back to its own size elsewhere
     if (!liveNow()) {                                         // before a run, the Run view shows this phone's own crossings and the Demo its own
       if (name === "run") useMemory("gps"); else if (name === "demo") useMemory("demo");
-      if (name === "run" && !run && memory.length && !here.fix) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
+      if (name === "run" && !run && memory.length && !here.seen) fit(memory.length > 1 ? memory : [memory[0], { lat: memory[0].lat + 0.0009, lon: memory[0].lon }, { lat: memory[0].lat - 0.0009, lon: memory[0].lon }]);
     }
     if (name === "run") track();                             // the first time the Run view shows, the phone is asked where I am
     showHere();
@@ -383,7 +383,8 @@
   // ---------------------------------------------------------------- where the positions come from
   // One stream of positions for the whole visit, as running apps have it: it starts when the Run view is first shown, puts
   // my dot on the map before any run, and a GPS run takes its readings from it.
-  const here = { watch: undefined, fix: null, accuracy: null, lost: false, blocked: false, follow: true, dot: null, ring: null };
+  // `fix` is the last position good enough to time a run with; `seen` is the last of any accuracy, which only moves my dot
+  const here = { watch: undefined, fix: null, seen: null, accuracy: null, lost: false, blocked: false, follow: true, dot: null, ring: null };
   const BLOCKED = () => ({ pill: "Location blocked", text: /iPhone|iPad/.test(navigator.userAgent)
     ? "This page may not use location. In Settings, open Apps, then Safari, then Location, and choose Ask or Allow. Come back and reload."
     : "This page may not use location. Allow location for this site in the browser’s site settings, then reload." });
@@ -396,6 +397,7 @@
       here.blocked = false; here.lost = false; here.accuracy = pos.coords.accuracy;
       if (problem && problem.pill === "Location blocked") problem = null;   // allowed after all
       const fix = { t: pos.timestamp / 1000, lat: pos.coords.latitude, lon: pos.coords.longitude };
+      here.seen = fix;                                        // indoors the phone guesses from Wi-Fi: the dot still follows, with a wide circle
       if (pos.coords.accuracy <= GOOD_M) here.fix = fix;
       if (liveGps()) {
         run.accuracy = pos.coords.accuracy; run.lost = false;
@@ -404,7 +406,7 @@
       showHere(); paint();
     }, err => {
       if (err.code === 1) {                                   // no permission: say so, and ask again only when Start run is pressed
-        here.blocked = true; here.watch = undefined; here.fix = null; showHere();
+        here.blocked = true; here.watch = undefined; here.fix = here.seen = null; showHere();
         if (liveGps()) return giveUp(BLOCKED(), run.before);
         if (!run) problem = BLOCKED();
         return paint();
@@ -416,15 +418,15 @@
   }
   function showHere() {                                       // my dot before a run, and after one; during a run the run's own dot is me
     if (!chart) return;
-    const visible = here.fix && document.body.dataset.view === "run" && !liveGps();
+    const visible = here.seen && document.body.dataset.view === "run" && !liveGps();
     if (!visible) { drawn.here.clearLayers(); here.dot = here.ring = null; return; }
-    const at = [here.fix.lat, here.fix.lon];
+    const at = [here.seen.lat, here.seen.lon], weak = here.accuracy > GOOD_M;
     if (!here.dot) {
       here.ring = L.circle(at, { radius: here.accuracy || 10, stroke: false, fillColor: TEAL, fillOpacity: 0.12, interactive: false }).addTo(drawn.here);
       here.dot = L.circleMarker(at, { radius: 8, color: "#fff", weight: 3, fillColor: TEAL, fillOpacity: 1, interactive: false }).addTo(drawn.here);
     }
-    here.ring.setLatLng(at).setRadius(Math.max(5, here.accuracy || 10));
-    here.dot.setLatLng(at);
+    here.ring.setLatLng(at).setRadius(Math.max(5, here.accuracy || 10)).setStyle({ fillOpacity: weak ? 0.18 : 0.12 });
+    here.dot.setLatLng(at).setStyle({ fillColor: weak ? "#7A8699" : TEAL });   // grey while the phone is only guessing
     if (here.follow && !run) centre(at, !!here.centred);     // the map jumps to me once, then moves with me while I wait to start
     here.centred = true;
   }
@@ -740,7 +742,7 @@
   $("#recenter").addEventListener("click", () => {
     $("#recenter").hidden = true;
     if (liveNow()) { drawn.follow = true; if (drawn.last) centre(drawn.last, true); return; }
-    here.follow = true; if (here.fix) centre([here.fix.lat, here.fix.lon], true);
+    here.follow = true; if (here.seen) centre([here.seen.lat, here.seen.lon], true);
   });
   $$(".views button").forEach(b => b.addEventListener("click", () => setView(b.dataset.go)));
   $$("[data-replay]").forEach(b => b.addEventListener("click", () => startReplay(b.dataset.replay)));
