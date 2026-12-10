@@ -1253,14 +1253,13 @@ p("<b>Acknowledgements.</b> Course context: X. Bi, CSE 518. The app is in timer/
 check = MY_CHECK or ('<font color="#A74322"><i>[Before submitting: add one sentence here on how you checked or '
                      "revised the AI-generated material.]</i></font>")
 p("<b>AI usage statement.</b> I used OpenAI Codex (desktop app, model gpt-6.2-astra) in the early stages and "
-  "Anthropic Claude Code (Claude Fable 5.2, then Claude Opus 5.5) for the rest of this project. They searched for datasets, wrote the "
-  "scanning and scoring code and the app, ran the analysis, and drafted the slides, the video and this report. The three "
-  "photographs in Figure 1 are generated images, made with OpenAI ChatGPT. The five language "
-  "models under test (Gemma 3 27B, Llama 3.1 8B, Qwen 2.5 14B, Phi-4 14B and Mistral Small 24B, run with Ollama) wrote "
-  "none of the project. The project idea, the choice of public "
-  "recordings and performance models, the design of the study with runners and the collection of its data, the design in which memory only flags a likely stop and motion "
-  "decides, the rule that a crossing is saved when a runner stops where the map shows signals, the decision to leave the accelerometer out because the data lacks it, and the idea of giving back "
-  f"the waiting time were mine. {check}", REF)
+  "Anthropic Claude Code (Claude Fable 5.2, then Claude Opus 5.5) for the rest of this project. They searched for "
+  "datasets, wrote the scanning and scoring code and the app, ran the analysis. The three photographs in Figure 1 are "
+  "generated images, made with OpenAI ChatGPT. The project idea, the choice of public recordings and performance "
+  "models, the design of the study with runners and the collection of its data, the design in which memory only flags "
+  "a likely stop and motion decides, the rule that a crossing is saved when a runner stops where the map shows "
+  "signals, the decision to leave the accelerometer out because the data lacks it, and the idea of giving back the "
+  f"waiting time were mine. {check}", REF)
 story.append(Spacer(1, 4))
 for ref in [
     "[1] J. Ni, L. Muhlstein and J. McAuley. Modeling Heart Rate and Activity Data for Personalized Fitness "
