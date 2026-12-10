@@ -75,7 +75,7 @@ A crossing enters memory the first time the runner stops where OpenStreetMap \ci
 
 \subsection{The rule}
 
-The timer reads GPS readings, each a position and a time. A reading is \textbf{slow} when its speed since the reading before is under 1 m/s, which is slower than a walk \cite{r11,r12}; after a gap of more than 12 s the runner must also be within 12 m of the last position. At every reading the timer does one of these things (Figure 2). The distances and times are the ones in the app’s code.
+The timer reads GPS readings, each a position and a time. A reading is \textbf{slow} when its speed since the reading before is under 1 m/s, which is slower than a walk \cite{r11,r12}; after a gap of more than 12 s the runner must also be within 12 m of the last position. At every reading the timer does one of these things (Figure 2). The distances and times are the settings chosen for the prototype, not fixed parts of the idea.
 
 \par\smallskip\noindent\hangindent=1.4em\hangafter=1 1. \textbf{Arrive.} The first reading within 30 m of a saved crossing starts a count at that reading’s time, whatever the speed. The clock keeps running.\par
 

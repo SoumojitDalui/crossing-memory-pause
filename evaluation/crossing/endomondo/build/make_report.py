@@ -1041,7 +1041,7 @@ h2("The rule",
    "The timer reads GPS readings, each a position and a time. A reading is <b>slow</b> when its speed since the reading "
    f"before is under {_e('SLOW_MPS')} m/s, which is slower than a walk [11, 12]; after a gap of more than {_e('LATE_S')} s "
    f"the runner must also be within {_e('HOLD_M')} m of the last position. At every reading the timer does one of these "
-   "things (Figure 2). The distances and times are the ones in the app’s code.")
+   "things (Figure 2). The distances and times are the settings chosen for the prototype, not fixed parts of the idea.")
 for _n, _step in enumerate([
     f"<b>Arrive.</b> The first reading within {_e('ZONE_M')} m of a saved crossing starts a count at that reading’s time, "
     "whatever the speed. The clock keeps running.",
