@@ -384,7 +384,9 @@
   // One stream of positions for the whole visit, as running apps have it: it starts when the Run view is first shown, puts
   // my dot on the map before any run, and a GPS run takes its readings from it.
   // `fix` is the last position good enough to time a run with; `seen` is the last of any accuracy, which only moves my dot
-  const here = { watch: undefined, fix: null, seen: null, accuracy: null, lost: false, blocked: false, follow: true, dot: null, ring: null };
+  const here = { watch: undefined, fix: null, seen: null, accuracy: null, lost: false, blocked: false, follow: true, dot: null, ring: null,
+    heard: 0, retry: null };                                  // when the phone last gave a position, and a restart waiting to happen
+  const QUIET_S = 12;                                         // the phone silent this long while the page is in view: start the stream again
   const BLOCKED = () => ({ pill: "Location blocked", text: /iPhone|iPad/.test(navigator.userAgent)
     ? "This page may not use location. In Settings, open Apps, then Safari, then Location, and choose Ask or Allow. Come back and reload."
     : "This page may not use location. Allow location for this site in the browser’s site settings, then reload." });
@@ -392,8 +394,10 @@
     if (!window.isSecureContext || !navigator.geolocation) return;
     if (here.watch !== undefined && !again) return;
     if (here.watch !== undefined) navigator.geolocation.clearWatch(here.watch);
-    here.blocked = false;
+    if (here.retry) { clearTimeout(here.retry); here.retry = null; }
+    here.blocked = false; here.heard = performance.now();
     here.watch = navigator.geolocation.watchPosition(pos => {
+      here.heard = performance.now();
       here.blocked = false; here.lost = false; here.accuracy = pos.coords.accuracy;
       if (problem && problem.pill === "Location blocked") problem = null;   // allowed after all
       const fix = { t: pos.timestamp / 1000, lat: pos.coords.latitude, lon: pos.coords.longitude };
@@ -411,11 +415,19 @@
         if (!run) problem = BLOCKED();
         return paint();
       }
-      here.lost = true;                                       // no position for now: keep waiting, and say so
-      if (liveGps()) run.lost = true;
+      here.lost = true;                                       // no position for now: say so, and ask the phone again
+      if (liveGps()) run.lost = true;                         // if no position follows within 2 s (an error alone is passing)
+      const at = performance.now();
+      if (!here.retry) here.retry = setTimeout(() => { here.retry = null; if (here.heard < at && here.watch !== undefined && !here.blocked) track(true); }, 2000);
       paint();
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   }
+  // Safari stops a stream of positions when the phone is locked or the page is put away, and does not always start it
+  // again by itself; nor does it say so. So the stream is started afresh when the page comes back, and whenever the phone
+  // has been silent too long while the page is in view.
+  function wake() { if (here.watch !== undefined && !here.blocked && document.visibilityState === "visible") track(true); }
+  addEventListener("pageshow", e => { if (e.persisted) wake(); });
+  setInterval(() => { if (performance.now() - here.heard > QUIET_S * 1000) wake(); }, 3000);
   function showHere() {                                       // my dot before a run, and after one; during a run the run's own dot is me
     if (!chart) return;
     const visible = here.seen && document.body.dataset.view === "run" && !liveGps();
@@ -738,7 +750,7 @@
     if (e.currentTarget.dataset.to === "counts") run.timer.notCrossing(run.clock()); else run.timer.wasCrossing(run.clock());
     paint();
   });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { wake(); keepAwake(); } });
   $("#recenter").addEventListener("click", () => {
     $("#recenter").hidden = true;
     if (liveNow()) { drawn.follow = true; if (drawn.last) centre(drawn.last, true); return; }
