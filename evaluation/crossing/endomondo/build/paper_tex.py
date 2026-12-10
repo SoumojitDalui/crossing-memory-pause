@@ -146,7 +146,7 @@ class Paper:
         subtitle = subtitle.split("?")[0] + "?" if "?" in subtitle else subtitle          # one line under the title
         name, institution, course = ([part.strip() for part in author.split("·")] + ["", ""])[:3]
         out = [r"\documentclass[sigconf,nonacm]{acmart}", r"\usepackage{booktabs}", r"\usepackage{array}", r"\usepackage{eso-pic}",
-               r"\graphicspath{{figures/}}", r"\definecolor{draftred}{HTML}{A74322}", r"\settopmatter{printfolios=true}",
+               r"\graphicspath{{figures/}}", r"\definecolor{draftred}{HTML}{A74322}", r"\settopmatter{printfolios=true}", r"\raggedbottom",
                r"\setlength{\tabcolsep}{4pt}"]
         if draft:
             out.append(r"\AddToShipoutPictureFG{\AtPageUpperLeft{\raisebox{-20pt}{\makebox[\paperwidth]{\color{draftred}"
